@@ -17,10 +17,12 @@ const float TERRAIN_OFFSET = -3.0f;
 //courtyard
 const int COURTYARD_SIZE = 6;
 const float FENCE_POS_STEP = 10.0f;
+
+//fence
 float fenceScale = 15.0f;
 float fenceStretch = 7.5f;
 float fenceYOffset = 12.0f;
-float groundOffset = 12.0f; // Pentru fata
+float groundOffset = 12.0f;
 
 //atmosphere
 glm::vec3 skyColor = glm::vec3(0.15f, 0.15f, 0.25f);
@@ -34,7 +36,7 @@ float playerSpeed = 15.0f;
 float playerRotation = 0.0f;
 bool isMoving = false;
 
-//physics
+//physiscs
 float playerVelocityY = 0.0f;
 float gravity = 35.0f;
 float jumpForce = 15.0f;
@@ -45,6 +47,17 @@ float cameraAngle = 0.0f;
 float cameraDistance = 25.0f;
 float cameraHeight = 15.0f;
 
+//toumbstones
+struct StaticObject {
+	glm::vec3 pos;
+	float rotation;
+	float scale;
+};
+std::vector<StaticObject> tombstones;
+
+Mesh tombstoneMesh;
+
+
 //time
 float deltaTime = 0.0f;
 float lastFrame = 0.0f;
@@ -53,6 +66,7 @@ Window window("Game Engine - Graveyard Final", 800, 800);
 
 void processKeyboardInput();
 float getTerrainHeight(float x, float z);
+
 
 int main()
 {
@@ -65,23 +79,43 @@ int main()
 	glEnable(GL_DEPTH_TEST);
 	glEnable(GL_BLEND);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    
-    //load resources
+
+	//resources
+
 	GLuint texGirl = loadBMP("Resources/Textures/girl.bmp");
 	GLuint texGrass = loadBMP("Resources/Textures/grass.bmp");
 	GLuint texMoon = loadBMP("Resources/Textures/rock.bmp");
 	GLuint texFence = loadBMP("Resources/Textures/fence.bmp");
+	GLuint texRock = loadBMP("Resources/Textures/rock.bmp");
+
 
 	std::vector<Texture> tGirl; tGirl.push_back(Texture()); tGirl[0].id = texGirl; tGirl[0].type = "texture_diffuse";
 	std::vector<Texture> tGrass; tGrass.push_back(Texture()); tGrass[0].id = texGrass; tGrass[0].type = "texture_diffuse";
 	std::vector<Texture> tFence; tFence.push_back(Texture()); tFence[0].id = texFence; tFence[0].type = "texture_diffuse";
+	std::vector<Texture> tRock; tRock.push_back(Texture()); tRock[0].id = texRock; tRock[0].type = "texture_diffuse"; 
 
 	MeshLoaderObj loader;
 	Mesh playerMesh = loader.loadObj("Resources/Models/girl.obj", tGirl);
 	Mesh moonMesh = loader.loadObj("Resources/Models/sphere.obj");
 	Mesh grassTile = loader.loadObj("Resources/Models/grass.obj", tGrass);
 	Mesh fenceMesh = loader.loadObj("Resources/Models/fence.obj", tFence);
+	tombstoneMesh = loader.loadObj("Resources/Models/tombstone.obj", tRock);
 
+	//generate random positions
+	tombstones.clear();
+	for (int i = 0; i < 12; i++) { 
+		
+		float rx = (float)(rand() % 120) - 60.0f;
+		float rz = (float)(rand() % 120) - 60.0f;
+		if (abs(rx) < 10.0f && abs(rz) < 10.0f) {
+			i--; 
+			continue;
+		}
+		float ry = getTerrainHeight(rx, rz);
+	
+		tombstones.push_back({ glm::vec3(rx, ry, rz), (float)(rand() % 360), 0.15f });
+	}
+	
 	shader.use();
 	GLuint loc_MVP = glGetUniformLocation(shader.getId(), "MVP");
 	GLuint loc_Model = glGetUniformLocation(shader.getId(), "model");
@@ -115,7 +149,7 @@ int main()
 
 		processKeyboardInput();
 
-		// physics
+		//physics
 		playerVelocityY -= gravity * deltaTime;
 		playerPos.y += playerVelocityY * deltaTime;
 		float h = getTerrainHeight(playerPos.x, playerPos.z);
@@ -140,13 +174,17 @@ int main()
 		shader.use();
 		glUniformMatrix4fv(loc_View, 1, GL_FALSE, &View[0][0]);
 		glUniformMatrix4fv(loc_Proj, 1, GL_FALSE, &Proj[0][0]);
+		float flicker = 0.9f + (float)(rand() % 20) / 100.0f;
+		glm::vec3 currentLightColor = lightColor * flicker;
+
+		glUniform3f(loc_LightColor, currentLightColor.x, currentLightColor.y, currentLightColor.z);
 		glUniform3f(loc_LightColor, lightColor.x, lightColor.y, lightColor.z);
 		glUniform3f(loc_LightPos, lightPos.x, lightPos.y, lightPos.z);
 		glUniform3f(loc_ViewPos, currentCameraPos.x, currentCameraPos.y, currentCameraPos.z);
 		glUniform3f(loc_FogColor, skyColor.x, skyColor.y, skyColor.z);
 		glUniform1f(loc_FogDensity, fogDensity);
 
-		// player
+		//player
 		glUniform1i(loc_EnableTerrain, 0);
 		float walkOffset = 0.0f;
 		if (isMoving && !isJumping) walkOffset = (float)sin(glfwGetTime() * 15.0f) * 0.2f;
@@ -157,7 +195,7 @@ int main()
 		glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * ModelP)[0][0]);
 		playerMesh.draw(shader);
 
-		// grass
+		//grass
 		glUniform1i(loc_EnableTerrain, 1);
 		glUniform1f(loc_TerrFreq, TERRAIN_FREQ);
 		glUniform1f(loc_TerrAmp, TERRAIN_AMP);
@@ -173,7 +211,7 @@ int main()
 			}
 		}
 
-		// fences
+		//fences
 		glUniform1i(loc_EnableTerrain, 0);
 
 		//back fence
@@ -189,7 +227,7 @@ int main()
 			fenceMesh.draw(shader);
 		}
 
-		// front fence
+		//front fence
 		for (int i = -COURTYARD_SIZE; i <= COURTYARD_SIZE; i++) {
 			float x = i * FENCE_POS_STEP; float z = COURTYARD_SIZE * FENCE_POS_STEP;
 			float y = getTerrainHeight(x, z) + fenceYOffset;
@@ -207,7 +245,7 @@ int main()
 			fenceMesh.draw(shader);
 		}
 
-		// left fence
+		//left fence
 		for (int i = -COURTYARD_SIZE; i <= COURTYARD_SIZE; i++) {
 			float x = -COURTYARD_SIZE * FENCE_POS_STEP; float z = i * FENCE_POS_STEP;
 			float y = getTerrainHeight(x, z) + fenceYOffset;
@@ -235,6 +273,16 @@ int main()
 			glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &M[0][0]);
 			glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * M)[0][0]);
 			fenceMesh.draw(shader);
+		}
+		//tombstones
+		glUniform1i(loc_EnableTerrain, 0);
+		for (auto& tomb : tombstones) {
+			glm::mat4 M = glm::translate(glm::mat4(1.0), tomb.pos);
+			M = glm::rotate(M, glm::radians(tomb.rotation), glm::vec3(0, 1, 0));
+			M = glm::scale(M, glm::vec3(3.0f));
+			glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &M[0][0]);
+			glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * M)[0][0]);
+			tombstoneMesh.draw(shader);
 		}
 
 		window.update();
