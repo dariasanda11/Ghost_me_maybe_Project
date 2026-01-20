@@ -1,5 +1,6 @@
 #include <iostream>
 #include <vector>
+#include <cctype>
 
 
 #define NOMINMAX
@@ -23,7 +24,7 @@
 #include "Model Loading\meshLoaderObj.h"
 
 
-// terrain
+//terrain
 const float TERRAIN_FREQ = 0.08f;
 const float TERRAIN_AMP = 4.0f;
 const float TERRAIN_OFFSET = -3.0f;
@@ -32,8 +33,6 @@ const float TERRAIN_OFFSET = -3.0f;
 const int COURTYARD_SIZE = 6;
 const int COURTYARD_BACK_DEPTH = 10;
 const float FENCE_POS_STEP = 10.0f;
-
-//fence
 float fenceScale = 15.0f;
 float fenceStretch = 7.5f;
 float fenceYOffset = 12.0f;
@@ -56,11 +55,43 @@ float playerVelocityY = 0.0f;
 float gravity = 35.0f;
 float jumpForce = 15.0f;
 bool isJumping = false;
+bool isWalkingSoundPlaying = false;
+float lastHitTime = -5.0f;
+
+//gate
+bool isBackGateOpen = false;
+int gateClicks = 0;
+bool isGateClosed = false;
+
+//creature
+glm::vec3 creaturePos = glm::vec3(0.0f, 0.0f, -160.0f);
+bool isNearCreature = false;
+bool spellCast = false;
 
 //camera
 float cameraAngle = 0.0f;
 float cameraDistance = 25.0f;
 float cameraHeight = 15.0f;
+
+//ritual
+struct RitualStep {
+    std::string text;
+    int key;
+};
+std::vector<RitualStep> ritualSteps = {
+    { "BACK ", GLFW_KEY_S },
+    { "BACK ", GLFW_KEY_S },
+    { "JUMP ", GLFW_KEY_SPACE },
+    { "LEFT ", GLFW_KEY_A },
+    { "RIGHT ", GLFW_KEY_D },
+    { "LEFT ", GLFW_KEY_A },
+    { "FRONT ", GLFW_KEY_W }
+};
+int currentStepIndex = 0;
+bool isPerformingRitual = false;
+bool ritualCompleted = false;
+float stepCooldown = 0.0f;
+bool isSpellAudioActive = false;
 
 //tombstones
 struct StaticObject {
@@ -72,6 +103,7 @@ std::vector<StaticObject> tombstones;
 
 Mesh tombstoneMesh;
 
+//ghost
 struct Ghost {
     glm::vec3 pos;
     float startX;
@@ -91,12 +123,15 @@ bool hasWeapon = false;
 float playerHealth = 100.0f;
 bool gameOver = false;
 
+
 Mesh ghostMesh;
 Mesh foodMesh;
 Mesh weaponMesh;
 
+// time
 float deltaTime = 0.0f;
 float lastFrame = 0.0f;
+
 
 bool showTaskDescription = false;
 bool mouseWasPressed = false;
@@ -144,44 +179,275 @@ void drawHealthBar3D(glm::vec3 playerPos, float health, glm::mat4 View, glm::mat
     glEnable(GL_DEPTH_TEST);
 }
 
+
+
 void drawLineText(const std::string& text, float x, float y, float scale) {
     glLineWidth(2.0f);
     glColor3f(1.0f, 1.0f, 1.0f);
 
     float offset = 0.0f;
-    for (char c : text) {
+
+    float s = scale;
+    float w = scale;
+    float h = scale / 2.0f;
+
+    for (char rawC : text) {
+        char c = toupper(rawC);
         float cx = x + offset;
+
         glBegin(GL_LINES);
 
-        if (c == 'T') { glVertex2f(cx, y + scale); glVertex2f(cx + scale, y + scale); glVertex2f(cx + scale / 2, y + scale); glVertex2f(cx + scale / 2, y); }
-        else if (c == 'A') { glVertex2f(cx, y); glVertex2f(cx + scale / 2, y + scale); glVertex2f(cx + scale / 2, y + scale); glVertex2f(cx + scale, y); glVertex2f(cx + scale / 4, y + scale / 2); glVertex2f(cx + 3 * scale / 4, y + scale / 2); }
-        else if (c == 'S') { glVertex2f(cx + scale, y + scale); glVertex2f(cx, y + scale); glVertex2f(cx, y + scale); glVertex2f(cx, y + scale / 2); glVertex2f(cx, y + scale / 2); glVertex2f(cx + scale, y + scale / 2); glVertex2f(cx + scale, y + scale / 2); glVertex2f(cx + scale, y); glVertex2f(cx + scale, y); glVertex2f(cx, y); }
-        else if (c == 'K') { glVertex2f(cx, y); glVertex2f(cx, y + scale); glVertex2f(cx, y + scale / 2); glVertex2f(cx + scale, y + scale); glVertex2f(cx, y + scale / 2); glVertex2f(cx + scale, y); }
-        else if (c == '1') { glVertex2f(cx + scale / 2, y); glVertex2f(cx + scale / 2, y + scale); glVertex2f(cx + scale / 4, y + 0.8f * scale); glVertex2f(cx + scale / 2, y + scale); }
-        else if (c == 'E') { glVertex2f(cx, y); glVertex2f(cx, y + scale); glVertex2f(cx, y + scale); glVertex2f(cx + scale, y + scale); glVertex2f(cx, y + scale / 2); glVertex2f(cx + 0.7f * scale, y + scale / 2); glVertex2f(cx, y); glVertex2f(cx + scale, y); }
-        else if (c == 'R') { glVertex2f(cx, y); glVertex2f(cx, y + scale); glVertex2f(cx, y + scale); glVertex2f(cx + scale, y + scale); glVertex2f(cx + scale, y + scale); glVertex2f(cx + scale, y + scale / 2); glVertex2f(cx + scale, y + scale / 2); glVertex2f(cx, y + scale / 2); glVertex2f(cx + scale / 2, y + scale / 2); glVertex2f(cx + scale, y); }
-        else if (c == 'U') { glVertex2f(cx, y + scale); glVertex2f(cx, y); glVertex2f(cx, y); glVertex2f(cx + scale, y); glVertex2f(cx + scale, y); glVertex2f(cx + scale, y + scale); }
-        else if (c == 'P') { glVertex2f(cx, y); glVertex2f(cx, y + scale); glVertex2f(cx, y + scale); glVertex2f(cx + scale, y + scale); glVertex2f(cx + scale, y + scale); glVertex2f(cx + scale, y + scale / 2); glVertex2f(cx + scale, y + scale / 2); glVertex2f(cx, y + scale / 2); }
-        else if (c == 'H') { glVertex2f(cx, y); glVertex2f(cx, y + scale); glVertex2f(cx + scale, y); glVertex2f(cx + scale, y + scale); glVertex2f(cx, y + scale / 2); glVertex2f(cx + scale, y + scale / 2); }
-        else if (c == 'G') { glVertex2f(cx + scale, y + scale); glVertex2f(cx, y + scale); glVertex2f(cx, y + scale); glVertex2f(cx, y); glVertex2f(cx, y); glVertex2f(cx + scale, y); glVertex2f(cx + scale, y); glVertex2f(cx + scale, y + scale / 2); glVertex2f(cx + scale, y + scale / 2); glVertex2f(cx + scale / 2, y + scale / 2); }
-        else if (c == 'O') { glVertex2f(cx, y); glVertex2f(cx, y + scale); glVertex2f(cx, y + scale); glVertex2f(cx + scale, y + scale); glVertex2f(cx + scale, y + scale); glVertex2f(cx + scale, y); glVertex2f(cx + scale, y); glVertex2f(cx, y); }
-        else if (c == 'W') { glVertex2f(cx, y + scale); glVertex2f(cx + 0.2f * scale, y); glVertex2f(cx + 0.2f * scale, y); glVertex2f(cx + 0.5f * scale, y + 0.4f * scale); glVertex2f(cx + 0.5f * scale, y + 0.4f * scale); glVertex2f(cx + 0.8f * scale, y); glVertex2f(cx + 0.8f * scale, y); glVertex2f(cx + scale, y + scale); }
-        else if (c == 'F') { glVertex2f(cx, y); glVertex2f(cx, y + scale); glVertex2f(cx, y + scale); glVertex2f(cx + scale, y + scale); glVertex2f(cx, y + scale / 2); glVertex2f(cx + scale / 2, y + scale / 2); }
-        else if (c == 'I') { glVertex2f(cx + scale / 2, y); glVertex2f(cx + scale / 2, y + scale); glVertex2f(cx, y + scale); glVertex2f(cx + scale, y + scale); glVertex2f(cx, y); glVertex2f(cx + scale, y); }
-        else if (c == 'N') { glVertex2f(cx, y); glVertex2f(cx, y + scale); glVertex2f(cx, y + scale); glVertex2f(cx + scale, y); glVertex2f(cx + scale, y); glVertex2f(cx + scale, y + scale); }
-        else if (c == 'D') { glVertex2f(cx, y); glVertex2f(cx, y + scale); glVertex2f(cx, y + scale); glVertex2f(cx + 0.8f * scale, y + 0.8f * scale); glVertex2f(cx + 0.8f * scale, y + 0.8f * scale); glVertex2f(cx + 0.8f * scale, y + 0.2f * scale); glVertex2f(cx + 0.8f * scale, y + 0.2f * scale); glVertex2f(cx + 0.8f * scale, y + 0.2f * scale); glVertex2f(cx, y); }
+        switch (c) {
+        case 'A':
+            glVertex2f(cx, y);     glVertex2f(cx, y + s / 2);
+            glVertex2f(cx, y + s / 2); glVertex2f(cx + w / 2, y + s);
+            glVertex2f(cx + w / 2, y + s); glVertex2f(cx + w, y + s / 2);
+            glVertex2f(cx + w, y + s / 2); glVertex2f(cx + w, y);
+            glVertex2f(cx, y + s / 2); glVertex2f(cx + w, y + s / 2);
+            break;
+        case 'B':
+            glVertex2f(cx, y); glVertex2f(cx, y + s);
+            glVertex2f(cx, y + s); glVertex2f(cx + w * 0.8f, y + s);
+            glVertex2f(cx + w * 0.8f, y + s); glVertex2f(cx + w, y + s * 0.75f);
+            glVertex2f(cx + w, y + s * 0.75f); glVertex2f(cx + w * 0.8f, y + h);
+            glVertex2f(cx + w * 0.8f, y + h); glVertex2f(cx, y + h);
+            glVertex2f(cx + w * 0.8f, y + h); glVertex2f(cx + w, y + s * 0.25f);
+            glVertex2f(cx + w, y + s * 0.25f); glVertex2f(cx + w * 0.8f, y);
+            glVertex2f(cx + w * 0.8f, y); glVertex2f(cx, y);
+            break;
+        case 'C':
+            glVertex2f(cx + w, y + s); glVertex2f(cx, y + s);
+            glVertex2f(cx, y + s); glVertex2f(cx, y);
+            glVertex2f(cx, y); glVertex2f(cx + w, y);
+            break;
+        case 'D':
+            glVertex2f(cx, y); glVertex2f(cx, y + s);
+            glVertex2f(cx, y + s); glVertex2f(cx + w * 0.7f, y + s);
+            glVertex2f(cx + w * 0.7f, y + s); glVertex2f(cx + w, y + h);
+            glVertex2f(cx + w, y + h); glVertex2f(cx + w * 0.7f, y);
+            glVertex2f(cx + w * 0.7f, y); glVertex2f(cx, y);
+            break;
+        case 'E':
+            glVertex2f(cx, y); glVertex2f(cx, y + s);
+            glVertex2f(cx, y + s); glVertex2f(cx + w, y + s);
+            glVertex2f(cx, y + h); glVertex2f(cx + w * 0.8f, y + h);
+            glVertex2f(cx, y); glVertex2f(cx + w, y);
+            break;
+        case 'F':
+            glVertex2f(cx, y); glVertex2f(cx, y + s);
+            glVertex2f(cx, y + s); glVertex2f(cx + w, y + s);
+            glVertex2f(cx, y + h); glVertex2f(cx + w * 0.8f, y + h);
+            break;
+        case 'G':
+            glVertex2f(cx + w, y + s); glVertex2f(cx, y + s);
+            glVertex2f(cx, y + s); glVertex2f(cx, y);
+            glVertex2f(cx, y); glVertex2f(cx + w, y);
+            glVertex2f(cx + w, y); glVertex2f(cx + w, y + h);
+            glVertex2f(cx + w, y + h); glVertex2f(cx + w * 0.5f, y + h);
+            break;
+        case 'H':
+            glVertex2f(cx, y); glVertex2f(cx, y + s);
+            glVertex2f(cx + w, y); glVertex2f(cx + w, y + s);
+            glVertex2f(cx, y + h); glVertex2f(cx + w, y + h);
+            break;
+        case 'I':
+            glVertex2f(cx + w * 0.2f, y + s); glVertex2f(cx + w * 0.8f, y + s);
+            glVertex2f(cx + w / 2, y + s); glVertex2f(cx + w / 2, y);
+            glVertex2f(cx + w * 0.2f, y); glVertex2f(cx + w * 0.8f, y);
+            break;
+        case 'J':
+            glVertex2f(cx + w, y + s); glVertex2f(cx + w, y + s * 0.2f);
+            glVertex2f(cx + w, y + s * 0.2f); glVertex2f(cx + w * 0.5f, y);
+            glVertex2f(cx + w * 0.5f, y); glVertex2f(cx, y + s * 0.2f);
+            break;
+        case 'K':
+            glVertex2f(cx, y); glVertex2f(cx, y + s);
+            glVertex2f(cx + w, y + s); glVertex2f(cx, y + h);
+            glVertex2f(cx, y + h); glVertex2f(cx + w, y);
+            break;
+        case 'L':
+            glVertex2f(cx, y + s); glVertex2f(cx, y);
+            glVertex2f(cx, y); glVertex2f(cx + w, y);
+            break;
+        case 'M':
+            glVertex2f(cx, y); glVertex2f(cx, y + s);
+            glVertex2f(cx, y + s); glVertex2f(cx + w / 2, y + h);
+            glVertex2f(cx + w / 2, y + h); glVertex2f(cx + w, y + s);
+            glVertex2f(cx + w, y + s); glVertex2f(cx + w, y);
+            break;
+        case 'N':
+            glVertex2f(cx, y); glVertex2f(cx, y + s);
+            glVertex2f(cx, y + s); glVertex2f(cx + w, y);
+            glVertex2f(cx + w, y); glVertex2f(cx + w, y + s);
+            break;
+        case 'O':
+            glVertex2f(cx, y); glVertex2f(cx, y + s);
+            glVertex2f(cx, y + s); glVertex2f(cx + w, y + s);
+            glVertex2f(cx + w, y + s); glVertex2f(cx + w, y);
+            glVertex2f(cx + w, y); glVertex2f(cx, y);
+            break;
+        case 'P':
+            glVertex2f(cx, y); glVertex2f(cx, y + s);
+            glVertex2f(cx, y + s); glVertex2f(cx + w, y + s);
+            glVertex2f(cx + w, y + s); glVertex2f(cx + w, y + h);
+            glVertex2f(cx + w, y + h); glVertex2f(cx, y + h);
+            break;
+        case 'Q':
+            glVertex2f(cx, y); glVertex2f(cx, y + s);
+            glVertex2f(cx, y + s); glVertex2f(cx + w, y + s);
+            glVertex2f(cx + w, y + s); glVertex2f(cx + w, y);
+            glVertex2f(cx + w, y); glVertex2f(cx, y);
+            glVertex2f(cx + w * 0.5f, y + h * 0.5f); glVertex2f(cx + w, y - s * 0.1f);
+            break;
+        case 'R':
+            glVertex2f(cx, y); glVertex2f(cx, y + s);
+            glVertex2f(cx, y + s); glVertex2f(cx + w, y + s);
+            glVertex2f(cx + w, y + s); glVertex2f(cx + w, y + h);
+            glVertex2f(cx + w, y + h); glVertex2f(cx, y + h);
+            glVertex2f(cx, y + h); glVertex2f(cx + w, y);
+            break;
+        case 'S':
+            glVertex2f(cx + w, y + s); glVertex2f(cx, y + s);
+            glVertex2f(cx, y + s); glVertex2f(cx, y + h);
+            glVertex2f(cx, y + h); glVertex2f(cx + w, y + h);
+            glVertex2f(cx + w, y + h); glVertex2f(cx + w, y);
+            glVertex2f(cx + w, y); glVertex2f(cx, y);
+            break;
+        case 'T':
+            glVertex2f(cx, y + s); glVertex2f(cx + w, y + s);
+            glVertex2f(cx + w / 2, y + s); glVertex2f(cx + w / 2, y);
+            break;
+        case 'U':
+            glVertex2f(cx, y + s); glVertex2f(cx, y);
+            glVertex2f(cx, y); glVertex2f(cx + w, y);
+            glVertex2f(cx + w, y); glVertex2f(cx + w, y + s);
+            break;
+        case 'V':
+            glVertex2f(cx, y + s); glVertex2f(cx + w / 2, y);
+            glVertex2f(cx + w / 2, y); glVertex2f(cx + w, y + s);
+            break;
+        case 'W':
+            glVertex2f(cx, y + s); glVertex2f(cx, y);
+            glVertex2f(cx, y); glVertex2f(cx + w / 2, y + h);
+            glVertex2f(cx + w / 2, y + h); glVertex2f(cx + w, y);
+            glVertex2f(cx + w, y); glVertex2f(cx + w, y + s);
+            break;
+        case 'X':
+            glVertex2f(cx, y); glVertex2f(cx + w, y + s);
+            glVertex2f(cx, y + s); glVertex2f(cx + w, y);
+            break;
+        case 'Y':
+            glVertex2f(cx, y + s); glVertex2f(cx + w / 2, y + h);
+            glVertex2f(cx + w, y + s); glVertex2f(cx + w / 2, y + h);
+            glVertex2f(cx + w / 2, y + h); glVertex2f(cx + w / 2, y);
+            break;
+        case 'Z':
+            glVertex2f(cx, y + s); glVertex2f(cx + w, y + s);
+            glVertex2f(cx + w, y + s); glVertex2f(cx, y);
+            glVertex2f(cx, y); glVertex2f(cx + w, y);
+            break;
+        case '0':
+            glVertex2f(cx, y); glVertex2f(cx, y + s);
+            glVertex2f(cx, y + s); glVertex2f(cx + w, y + s);
+            glVertex2f(cx + w, y + s); glVertex2f(cx + w, y);
+            glVertex2f(cx + w, y); glVertex2f(cx, y);
+            glVertex2f(cx + w, y + s); glVertex2f(cx, y);
+            break;
+        case '1':
+            glVertex2f(cx + w / 2, y); glVertex2f(cx + w / 2, y + s);
+            glVertex2f(cx + w / 2, y + s); glVertex2f(cx + w * 0.2f, y + s * 0.8f);
+            break;
+        case '2':
+            glVertex2f(cx, y + s); glVertex2f(cx + w, y + s);
+            glVertex2f(cx + w, y + s); glVertex2f(cx + w, y + h);
+            glVertex2f(cx + w, y + h); glVertex2f(cx, y + h);
+            glVertex2f(cx, y + h); glVertex2f(cx, y);
+            glVertex2f(cx, y); glVertex2f(cx + w, y);
+            break;
+        case '3':
+            glVertex2f(cx, y + s); glVertex2f(cx + w, y + s);
+            glVertex2f(cx + w, y + s); glVertex2f(cx + w, y);
+            glVertex2f(cx + w, y); glVertex2f(cx, y);
+            glVertex2f(cx, y + h); glVertex2f(cx + w, y + h);
+            break;
+        case '4':
+            glVertex2f(cx, y + s); glVertex2f(cx, y + h);
+            glVertex2f(cx, y + h); glVertex2f(cx + w, y + h);
+            glVertex2f(cx + w, y + s); glVertex2f(cx + w, y);
+            break;
+        case '5':
+            glVertex2f(cx + w, y + s); glVertex2f(cx, y + s);
+            glVertex2f(cx, y + s); glVertex2f(cx, y + h);
+            glVertex2f(cx, y + h); glVertex2f(cx + w, y + h);
+            glVertex2f(cx + w, y + h); glVertex2f(cx + w, y);
+            glVertex2f(cx + w, y); glVertex2f(cx, y);
+            break;
+        case '6':
+            glVertex2f(cx + w, y + s); glVertex2f(cx, y + s);
+            glVertex2f(cx, y + s); glVertex2f(cx, y);
+            glVertex2f(cx, y); glVertex2f(cx + w, y);
+            glVertex2f(cx + w, y); glVertex2f(cx + w, y + h);
+            glVertex2f(cx + w, y + h); glVertex2f(cx, y + h);
+            break;
+        case '7':
+            glVertex2f(cx, y + s); glVertex2f(cx + w, y + s);
+            glVertex2f(cx + w, y + s); glVertex2f(cx, y);
+            break;
+        case '8':
+            glVertex2f(cx, y); glVertex2f(cx, y + s);
+            glVertex2f(cx, y + s); glVertex2f(cx + w, y + s);
+            glVertex2f(cx + w, y + s); glVertex2f(cx + w, y);
+            glVertex2f(cx + w, y); glVertex2f(cx, y);
+            glVertex2f(cx, y + h); glVertex2f(cx + w, y + h);
+            break;
+        case '9':
+            glVertex2f(cx + w, y); glVertex2f(cx + w, y + s);
+            glVertex2f(cx + w, y + s); glVertex2f(cx, y + s);
+            glVertex2f(cx, y + s); glVertex2f(cx, y + h);
+            glVertex2f(cx, y + h); glVertex2f(cx + w, y + h);
+            break;
+        case '-':
+            glVertex2f(cx, y + h); glVertex2f(cx + w, y + h);
+            break;
+        }
 
         glEnd();
+
         offset += scale * 1.3f;
         if (c == ' ') offset += scale * 0.6f;
+        if (c == 'I' || c == '1') offset -= scale * 0.5f;
     }
 }
 
-void drawTaskUI(bool showMessage) {
+//interaction prompt
+void drawInteractionPrompt() {
     glDisable(GL_DEPTH_TEST);
     glUseProgram(0);
 
-    // task button
+    drawLineText("PRESS X TO START", -0.6f, -0.8f, 0.05f);
+
+    glEnable(GL_DEPTH_TEST);
+}
+//ritual
+void drawRitualUI() {
+    if (!isPerformingRitual) return;
+
+    glDisable(GL_DEPTH_TEST);
+    glUseProgram(0);
+
+    std::string txt = ritualSteps[currentStepIndex].text;
+
+    glColor3f(1.0f, 1.0f, 0.0f);
+    drawLineText(txt, -0.5f, -0.75f, 0.08f);
+
+    glEnable(GL_DEPTH_TEST);
+}
+
+void drawTaskUI(bool showMessage, int stage) {
+    glDisable(GL_DEPTH_TEST);
+    glUseProgram(0);
+
+    //task button
     glColor3f(0.2f, 0.2f, 0.4f);
     glBegin(GL_QUADS);
     glVertex2f(0.6f, 0.95f);
@@ -191,7 +457,7 @@ void drawTaskUI(bool showMessage) {
     glEnd();
     drawLineText("TASKS", 0.65f, 0.88f, 0.035f);
 
-    // task descripton box
+    //task description box
     if (showMessage) {
         glColor4f(0.0f, 0.0f, 0.0f, 0.85f);
         glBegin(GL_QUADS);
@@ -209,13 +475,35 @@ void drawTaskUI(bool showMessage) {
         glVertex2f(-0.7f, 0.1f);
         glEnd();
 
-        drawLineText("TASK 1", -0.15f, 0.45f, 0.06f);
-        drawLineText("PASS THE GHOSTS", -0.45f, 0.32f, 0.045f);
-        drawLineText("AND FIND THE CROSS", -0.55f, 0.20f, 0.045f);
+
+        if (stage == 1) {
+            drawLineText("TASK 1", -0.15f, 0.45f, 0.06f);
+            drawLineText("FOLLOW THE TREE PATH", -0.55f, 0.32f, 0.045f);
+            drawLineText("TO ENTER THE CEMETERY", -0.58f, 0.20f, 0.045f);
+        }
+        else if (stage == 2) {
+            drawLineText("TASK 2", -0.15f, 0.45f, 0.06f);
+            drawLineText("PASS THE GHOSTS", -0.45f, 0.32f, 0.045f);
+            drawLineText("AND FIND THE KEY", -0.55f, 0.20f, 0.045f);
+        }
+        else if (stage == 3) {
+            drawLineText("TASK 3", -0.15f, 0.45f, 0.06f);
+            drawLineText("USE THE KEY TO OPEN", -0.55f, 0.32f, 0.045f);
+            drawLineText("THE GATE BY CLICKING", -0.55f, 0.22f, 0.045f);
+            extern int gateClicks;
+            std::string progressText = "IT 3 TIMES (" + std::to_string(gateClicks) + "/3)";
+            drawLineText(progressText, -0.45f, 0.12f, 0.045f);
+        }
+        else if (stage == 4) {
+            drawLineText("TASK 4", -0.15f, 0.45f, 0.06f);
+            drawLineText("HELP THE MONSTER", -0.50f, 0.32f, 0.045f);
+            drawLineText("WITH THE SPELL", -0.45f, 0.22f, 0.045f);
+        }
     }
 
     glEnable(GL_DEPTH_TEST);
 }
+
 int main()
 {
     std::cout << "--- START ---" << std::endl;
@@ -228,7 +516,6 @@ int main()
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-    //resources
 
     GLuint texGirl = loadBMP("Resources/Textures/girl.bmp");
     GLuint texGrass = loadBMP("Resources/Textures/grass.bmp");
@@ -241,9 +528,10 @@ int main()
     GLuint texHealth = loadBMP("Resources/Textures/health.bmp");
     GLuint texTree = loadBMP("Resources/Textures/tree.bmp");
     GLuint texCross = loadBMP("Resources/Textures/cross.bmp");
-
-
-
+    GLuint texBrick = loadBMP("Resources/Textures/brick.bmp");
+    GLuint texGold = loadBMP("Resources/Textures/key.bmp");
+    GLuint texCreature = loadBMP("Resources/Textures/creature.bmp");
+    GLuint texCharacter = loadBMP("Resources/Textures/character.bmp");
 
     std::vector<Texture> tGirl; tGirl.push_back(Texture()); tGirl[0].id = texGirl; tGirl[0].type = "texture_diffuse";
     std::vector<Texture> tGrass; tGrass.push_back(Texture()); tGrass[0].id = texGrass; tGrass[0].type = "texture_diffuse";
@@ -255,6 +543,11 @@ int main()
     std::vector<Texture> tHealth; tHealth.push_back(Texture()); tHealth[0].id = texHealth; tHealth[0].type = "texture_diffuse";
     std::vector<Texture> tTree; tTree.push_back(Texture()); tTree[0].id = texTree; tTree[0].type = "texture_diffuse";
     std::vector<Texture> tCross; tCross.push_back(Texture()); tCross[0].id = texCross; tCross[0].type = "texture_diffuse";
+    std::vector<Texture> tBrick; tBrick.push_back(Texture()); tBrick[0].id = texBrick; tBrick[0].type = "texture_diffuse";
+    std::vector<Texture> tGold; tGold.push_back(Texture()); tGold[0].id = texGold; tGold[0].type = "texture_diffuse";
+    std::vector<Texture> tCreature;tCreature.push_back(Texture());tCreature[0].id = texCreature;tCreature[0].type = "texture_diffuse";
+    std::vector<Texture> tCharacter;tCharacter.push_back(Texture());tCharacter[0].id = texCharacter;tCharacter[0].type = "texture_diffuse";
+
 
     MeshLoaderObj loader;
     Mesh playerMesh = loader.loadObj("Resources/Models/girl.obj", tGirl);
@@ -264,48 +557,42 @@ int main()
     Mesh tombstoneMesh = loader.loadObj("Resources/Models/tombstone.obj", tRock);
     Mesh ghostMesh = loader.loadObj("Resources/Models/ghost.obj", tGhost);
     Mesh foodMesh = loader.loadObj("Resources/Models/health.obj", tHealth);
-    Mesh weaponMesh = loader.loadObj("Resources/Models/cross.obj", tCross);
+    Mesh weaponMesh = loader.loadObj("Resources/Models/key.obj", tGold);
     Mesh treeMesh = loader.loadObj("Resources/Models/tree.obj", tTree);
+    Mesh cubeMesh = loader.loadObj("Resources/Models/cube.obj", tBrick);
+    Mesh specialFenceMesh = loader.loadObj("Resources/Models/fence.obj", tGold);
+    Mesh creatureMesh = loader.loadObj("Resources/Models/creature.obj", tCreature);
+    Mesh characterMesh = loader.loadObj("Resources/Models/character.obj", tCharacter);
 
     //random positions
     tombstones.clear();
     for (int i = 0; i < 12; i++) {
-
         float rx = (float)(rand() % 120) - 60.0f;
         float rz = (float)(rand() % 120) - 60.0f;
-        if (abs(rx) < 10.0f && abs(rz) < 10.0f) {
-            i--;
-            continue;
-        }
+        if (abs(rx) < 10.0f && abs(rz) < 10.0f) { i--; continue; }
         float ry = getTerrainHeight(rx, rz);
-
         tombstones.push_back({ glm::vec3(rx, ry, rz), (float)(rand() % 360), 0.15f });
     }
-    // trees alley
-    std::vector<StaticObject> trees;
 
-    // left trees
+    //tree alley
+    std::vector<StaticObject> trees;
     trees.push_back({ glm::vec3(-25, 0, 80), 0.0f, 0.25f });
     trees.push_back({ glm::vec3(-25, 0, 110), 45.0f, 0.25f });
     trees.push_back({ glm::vec3(-25, 0, 125), 0.0f, 0.25f });
     trees.push_back({ glm::vec3(-25, 0, 144), 45.0f, 0.25f });
-
-    // right trees
     trees.push_back({ glm::vec3(25, 0, 70), 180.0f, 0.25f });
     trees.push_back({ glm::vec3(25, 0, 95), 200.0f, 0.25f });
     trees.push_back({ glm::vec3(25, 0, 110), 180.0f, 0.25f });
     trees.push_back({ glm::vec3(25, 0, 125), 200.0f, 0.25f });
     trees.push_back({ glm::vec3(25, 0, 148), 200.0f, 0.25f });
 
-    for (auto& t : trees) {
-        t.pos.y = getTerrainHeight(t.pos.x, t.pos.z);
-    }
-    //ghosts
-    ghosts.push_back({ glm::vec3(-30, 0, 35), -30.0f, 1.5f, 40.0f });
-    ghosts.push_back({ glm::vec3(0, 0, 0),     0.0f,  2.0f, 50.0f });
-    ghosts.push_back({ glm::vec3(30, 0, -35),  30.0f, 1.8f, 40.0f });
+    for (auto& t : trees) t.pos.y = getTerrainHeight(t.pos.x, t.pos.z);
 
-    //food
+    //ghost and food
+    ghosts.push_back({ glm::vec3(-30, 0, 35), -30.0f, 1.5f, 40.0f });
+    ghosts.push_back({ glm::vec3(0, 0, 0),      0.0f,  2.0f, 50.0f });
+    ghosts.push_back({ glm::vec3(30, 0, -35),   30.0f, 1.8f, 40.0f });
+
     for (int i = 0; i < 6; i++) {
         float rx = (float)(rand() % 100 - 50);
         float rz = (float)(rand() % 100 - 50);
@@ -318,13 +605,11 @@ int main()
     GLuint loc_Model = glGetUniformLocation(shader.getId(), "model");
     GLuint loc_View = glGetUniformLocation(shader.getId(), "view");
     GLuint loc_Proj = glGetUniformLocation(shader.getId(), "projection");
-
     GLuint loc_LightColor = glGetUniformLocation(shader.getId(), "lightColor");
     GLuint loc_LightPos = glGetUniformLocation(shader.getId(), "lightPos");
     GLuint loc_ViewPos = glGetUniformLocation(shader.getId(), "viewPos");
     GLuint loc_FogColor = glGetUniformLocation(shader.getId(), "fogColor");
     GLuint loc_FogDensity = glGetUniformLocation(shader.getId(), "fogDensity");
-
     GLuint loc_EnableTerrain = glGetUniformLocation(shader.getId(), "enableTerrain");
     GLuint loc_TerrFreq = glGetUniformLocation(shader.getId(), "terrainFreq");
     GLuint loc_TerrAmp = glGetUniformLocation(shader.getId(), "terrainAmp");
@@ -333,7 +618,10 @@ int main()
     sunShader.use();
     GLuint loc_SunMVP = glGetUniformLocation(sunShader.getId(), "MVP");
 
+    PlaySound(TEXT("Resources/Sounds/start.wav"), NULL, SND_FILENAME | SND_ASYNC);
+
     lastFrame = (float)glfwGetTime();
+    int currentTask = 1;
 
     while (!window.isPressed(GLFW_KEY_ESCAPE) && glfwWindowShouldClose(window.getWindow()) == 0)
     {
@@ -341,30 +629,29 @@ int main()
         float currentFrame = (float)glfwGetTime();
         deltaTime = currentFrame - lastFrame;
         lastFrame = currentFrame;
-
         if (deltaTime > 0.1f) deltaTime = 0.1f;
 
         processKeyboardInput();
         double mouseX, mouseY;
         glfwGetCursorPos(window.getWindow(), &mouseX, &mouseY);
-
         float ndcX = (float)(mouseX / window.getWidth() * 2.0f - 1.0f);
-        float ndcY = (float)(1.0f - mouseY / window.getHeight() * 2.0f); // Y is
+        float ndcY = (float)(1.0f - mouseY / window.getHeight() * 2.0f);
         int mouseState = glfwGetMouseButton(window.getWindow(), GLFW_MOUSE_BUTTON_LEFT);
 
-        if (mouseState == GLFW_PRESS && !mouseWasPressed) {
-    
-            if (ndcX > 0.6f && ndcX < 0.95f && ndcY > 0.85f && ndcY < 0.95f) {
-                showTaskDescription = !showTaskDescription; // Toggle
+        bool playerClicked = false;
 
-                if (showTaskDescription) {
-                    std::cout << "TASK 1: Pass the ghosts and find the weapon!" << std::endl;
-                }
-            }
+        if (mouseState == GLFW_PRESS && !mouseWasPressed) {
+            playerClicked = true;
             mouseWasPressed = true;
         }
         else if (mouseState == GLFW_RELEASE) {
             mouseWasPressed = false;
+        }
+
+        if (playerClicked) {
+            if (ndcX > 0.6f && ndcX < 0.95f && ndcY > 0.85f && ndcY < 0.95f) {
+                showTaskDescription = !showTaskDescription;
+            }
         }
 
         //physics
@@ -374,29 +661,37 @@ int main()
         float correctY = h + groundOffset;
         if (playerPos.y < correctY) { playerPos.y = correctY; playerVelocityY = 0.0f; isJumping = false; }
 
+        //gate logic
+        if (!isGateClosed && playerPos.z < 50.0f) {
+            isGateClosed = true;
+
+            if (currentTask == 1) {
+                currentTask = 2;
+                std::cout << "TASK 1 COMPLETE! You entered the graveyard." << std::endl;
+            }
+
+            std::cout << "THE GATES ARE CLOSED! THERE IS NO ESCAPE!" << std::endl;
+            PlaySound(TEXT("Resources/Sounds/gate.wav"), NULL, SND_FILENAME | SND_ASYNC);
+        }
+
         //camera
         float camX = (float)sin(cameraAngle) * cameraDistance;
         float camZ = (float)cos(cameraAngle) * cameraDistance;
         glm::vec3 currentCameraPos = glm::vec3(playerPos.x + camX, playerPos.y + cameraHeight, playerPos.z + camZ);
-
         glm::mat4 Proj = glm::perspective(90.0f, window.getWidth() * 1.0f / window.getHeight(), 0.1f, 10000.0f);
         glm::mat4 View = glm::lookAt(currentCameraPos, playerPos, glm::vec3(0.0f, 1.0f, 0.0f));
 
-        //moon
+        //draw scene
         sunShader.use();
         glm::mat4 MVP_Moon = Proj * View * glm::translate(glm::mat4(1.0), lightPos);
         glUniformMatrix4fv(loc_SunMVP, 1, GL_FALSE, &MVP_Moon[0][0]);
         moonMesh.draw(sunShader);
 
-        //scene
         shader.use();
         glUniformMatrix4fv(loc_View, 1, GL_FALSE, &View[0][0]);
         glUniformMatrix4fv(loc_Proj, 1, GL_FALSE, &Proj[0][0]);
-        float flicker = 0.9f + (float)(rand() % 20) / 100.0f;
-        glm::vec3 currentLightColor = lightColor * flicker;
-
+        glm::vec3 currentLightColor = lightColor * (0.9f + (float)(rand() % 20) / 100.0f);
         glUniform3f(loc_LightColor, currentLightColor.x, currentLightColor.y, currentLightColor.z);
-        glUniform3f(loc_LightColor, lightColor.x, lightColor.y, lightColor.z);
         glUniform3f(loc_LightPos, lightPos.x, lightPos.y, lightPos.z);
         glUniform3f(loc_ViewPos, currentCameraPos.x, currentCameraPos.y, currentCameraPos.z);
         glUniform3f(loc_FogColor, skyColor.x, skyColor.y, skyColor.z);
@@ -404,19 +699,17 @@ int main()
 
         //player
         glUniform1i(loc_EnableTerrain, 0);
-        float walkOffset = 0.0f;
-        if (isMoving && !isJumping) walkOffset = (float)sin(glfwGetTime() * 15.0f) * 0.2f;
+        float walkOffset = (isMoving && !isJumping) ? (float)sin(glfwGetTime() * 15.0f) * 0.2f : 0.0f;
         glm::mat4 ModelP = glm::translate(glm::mat4(1.0), glm::vec3(playerPos.x, playerPos.y + walkOffset, playerPos.z));
         ModelP = glm::rotate(ModelP, glm::radians(playerRotation), glm::vec3(0, 1, 0));
-        ModelP = glm::scale(ModelP, glm::vec3(1.0f));
         glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &ModelP[0][0]);
         glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * ModelP)[0][0]);
         playerMesh.draw(shader);
 
         if (!gameOver) {
+            //ghosts
             for (auto& g : ghosts) {
                 g.pos.x = g.startX + sin(glfwGetTime() * g.speed) * g.range;
-
                 float dx = playerPos.x - g.pos.x;
                 float dz = playerPos.z - g.pos.z;
                 float distanceXZ = sqrt(dx * dx + dz * dz);
@@ -424,140 +717,236 @@ int main()
                 if (distanceXZ < 6.0f) {
                     playerHealth -= 50.0f * deltaTime;
 
+                    //auch sound logic
+                    float currentTime = (float)glfwGetTime();
+
+                    if (currentTime - lastHitTime > 1.0f) {
+                        PlaySound(TEXT("Resources/Sounds/auch.wav"), NULL, SND_FILENAME | SND_ASYNC);
+                        lastHitTime = currentTime;
+                    }
                     std::cout << "GHOST ATTACK! Health: " << (int)playerHealth << std::endl;
                 }
             }
-
-            //collision with food
+            //food
             for (auto& f : foods) {
-                if (f.active) {
-                    float dist = glm::distance(playerPos, f.pos);
-                    if (dist < 4.0f) {
-                        f.active = false;
-                        playerHealth = glm::min(100.0f, playerHealth + 20.0f);
-                        std::cout << "Healed! Health: " << (int)playerHealth << std::endl;
+                if (f.active && glm::distance(playerPos, f.pos) < 4.0f) {
+                    f.active = false;
+                    playerHealth = glm::min(100.0f, playerHealth + 20.0f);
+                    PlaySound(TEXT("Resources/Sounds/health.wav"), NULL, SND_FILENAME | SND_SYNC);
+                    std::cout << "Healed! Health: " << (int)playerHealth << std::endl;
+                }
+            }
+
+
+            //draw weapon/cross
+            if (!hasWeapon) {
+                float wY = getTerrainHeight(weaponPos.x, weaponPos.z) + groundOffset + 5.0f;
+                glm::mat4 M = glm::translate(glm::mat4(1.0), glm::vec3(weaponPos.x, wY, weaponPos.z));
+                M = glm::rotate(M, (float)glfwGetTime() * 1.0f, glm::vec3(0, 1, 0));
+                M = glm::scale(M, glm::vec3(0.0012f));
+                glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &M[0][0]);
+                glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * M)[0][0]);
+                weaponMesh.draw(shader);
+
+                // logic weapon
+                if (glm::distance(playerPos, weaponPos) < 15.0f) {
+                    if (playerClicked) {
+                        hasWeapon = true;
+                        currentTask = 3;
+                        std::cout << "TASK 2 COMPLETE! NEXT: Open the back gate." << std::endl;
+                        PlaySound(TEXT("Resources/Sounds/pickup.wav"), NULL, SND_FILENAME | SND_ASYNC);
                     }
                 }
             }
 
-            // collision with weapon
-            float distToWeapon = glm::distance(playerPos, weaponPos);
-
             
-            if (distToWeapon < 15.0f && !hasWeapon) {
+            //draw creature
+            if (isBackGateOpen) {
+                float cY = getTerrainHeight(creaturePos.x, creaturePos.z) + groundOffset;
 
-                int mouseState = glfwGetMouseButton(window.getWindow(), GLFW_MOUSE_BUTTON_LEFT);
+                //draw monster
+                if (!ritualCompleted) {
+                    glm::mat4 M = glm::translate(glm::mat4(1.0), glm::vec3(creaturePos.x, cY, creaturePos.z));
+                    M = glm::rotate(M, glm::radians(0.0f), glm::vec3(0, 1, 0));
+                    M = glm::scale(M, glm::vec3(7.0f));
 
-                if (mouseState == GLFW_PRESS) {
-                    hasWeapon = true;
-                    std::cout << "YOU GOT THE WEAPON! MISSION ACCOMPLISHED!" << std::endl;
+                    glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &M[0][0]);
+                    glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * M)[0][0]);
+                    creatureMesh.draw(shader);
+                }
+                //ritual ready
+                else {
+                    glm::mat4 M = glm::translate(glm::mat4(1.0), glm::vec3(creaturePos.x, cY+10.0f, creaturePos.z));
+                    M = glm::rotate(M, glm::radians(0.0f), glm::vec3(0, 1, 0));
 
-                    PlaySound(TEXT("Resources/Sounds/pickup.wav"), NULL, SND_FILENAME | SND_ASYNC);
+                    M = glm::scale(M, glm::vec3(7.0f));
+
+                    glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &M[0][0]);
+                    glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * M)[0][0]);
+                    characterMesh.draw(shader);
+                }
+            //interaction logic
+                if (!ritualCompleted) {
+                    float distToCreature = glm::distance(playerPos, glm::vec3(creaturePos.x, cY, creaturePos.z));
+
+                    if (distToCreature < 25.0f) {
+                        isNearCreature = true;
+                        if (window.isPressed(GLFW_KEY_X) && !spellCast && !isPerformingRitual) {
+                            PlaySound(TEXT("Resources/Sounds/instruction1.wav"), NULL, SND_FILENAME | SND_ASYNC);
+
+                            spellCast = true;
+                            isPerformingRitual = true;
+                            currentStepIndex = 0;
+                            stepCooldown = 1.0f;
+                        }
+                    }
+                    else {
+                        isNearCreature = false;
+                    }
+                }
+                else {
+                    isNearCreature = false;
                 }
             }
-            //check death
+            
+            //ritual logic
+            if (isPerformingRitual && !ritualCompleted) {
+                if (stepCooldown > 0.0f) {
+                    stepCooldown -= deltaTime;
+                }
+                else {
+                    if (!isSpellAudioActive) {
+                        PlaySound(TEXT("Resources/Sounds/spell.wav"), NULL, SND_FILENAME | SND_ASYNC | SND_LOOP);
+                        isSpellAudioActive = true;
+                    }
+
+                    int requiredKey = ritualSteps[currentStepIndex].key;
+
+                    if (window.isPressed(requiredKey)) {
+                        currentStepIndex++;
+                        stepCooldown = 0.4f;
+
+                        if (currentStepIndex >= ritualSteps.size()) {
+                            ritualCompleted = true;
+                            isPerformingRitual = false;
+                            isSpellAudioActive = false;
+
+                            std::cout << "RITUAL FINISHED! MONSTER SAVED!" << std::endl;
+
+                            PlaySound(NULL, 0, 0);
+
+                            PlaySound(TEXT("Resources/Sounds/thankyou.wav"), NULL, SND_FILENAME | SND_SYNC);
+                        }
+                    }
+                }
+            }
+
+            //logic task 3
+            if (currentTask == 3 && !isBackGateOpen) {
+
+                glm::vec3 gatePos = glm::vec3(0.0f, 0.0f, -100.0f);
+
+                if (glm::distance(playerPos, gatePos) < 20.0f) {
+                    if (playerClicked) {
+                        if (ndcX < 0.6f) {
+                            PlaySound(TEXT("Resources/Sounds/key.wav"), NULL, SND_FILENAME | SND_ASYNC);
+                            gateClicks++;
+                            std::cout << "Gate hit: " << gateClicks << "/3" << std::endl;
+
+                            if (gateClicks >= 3) {
+                                Sleep(500);
+                                PlaySound(TEXT("Resources/Sounds/gate.wav"), NULL, SND_FILENAME | SND_ASYNC);
+                                isBackGateOpen = true;
+
+                                currentTask = 4;
+                                std::cout << "GATE OPEN! VICTORY!" << std::endl;
+                            }
+                        }
+                    }
+                }
+            }
+
             if (playerHealth <= 0) {
                 gameOver = true;
-                std::cout << "GAME OVER! The ghosts caught you." << std::endl;
+                std::cout << "GAME OVER!" << std::endl;
             }
         }
 
-        //grass
+        //drawing
         glUniform1i(loc_EnableTerrain, 1);
         glUniform1f(loc_TerrFreq, TERRAIN_FREQ);
         glUniform1f(loc_TerrAmp, TERRAIN_AMP);
         glUniform1f(loc_TerrOffset, TERRAIN_OFFSET);
-        int mapSize = 15;
-        float tileSize = 10.0f;
-        for (int i = -mapSize; i < mapSize; i++) {
-            for (int j = -mapSize; j < mapSize; j++) {
-                glm::mat4 ModelG = glm::translate(glm::mat4(1.0), glm::vec3(i * tileSize, 0.0f, j * tileSize));
-                glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &ModelG[0][0]);
-                glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * ModelG)[0][0]);
-                grassTile.draw(shader);
-            }
+        for (int i = -15; i < 15; i++) for (int j = -15; j < 15; j++) {
+            glm::mat4 M = glm::translate(glm::mat4(1.0), glm::vec3(i * 10.0f, 0.0f, j * 10.0f));
+            glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &M[0][0]);
+            glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * M)[0][0]);
+            grassTile.draw(shader);
         }
-        //draw trees
+
         glUniform1i(loc_EnableTerrain, 0);
         for (auto& tree : trees) {
-            glm::mat4 M = glm::translate(glm::mat4(1.0), glm::vec3(tree.pos.x, tree.pos.y + 11.0f , tree.pos.z));
-
+            glm::mat4 M = glm::translate(glm::mat4(1.0), glm::vec3(tree.pos.x, tree.pos.y + 11.0f, tree.pos.z));
             M = glm::rotate(M, glm::radians(tree.rotation), glm::vec3(0, 1, 0));
             M = glm::scale(M, glm::vec3(tree.scale));
-
             glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &M[0][0]);
             glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * M)[0][0]);
             treeMesh.draw(shader);
         }
 
-        //draw fences
-        glUniform1i(loc_EnableTerrain, 0);
-
-        //back fence
+        //fence
         for (int i = -COURTYARD_SIZE; i <= COURTYARD_SIZE; i++) {
+            //back fence
             float x = i * FENCE_POS_STEP;
-
             float z = -COURTYARD_BACK_DEPTH * FENCE_POS_STEP;
-
             float y = getTerrainHeight(x, z) + fenceYOffset;
-
             glm::mat4 M = glm::translate(glm::mat4(1.0), glm::vec3(x, y, z));
             M = glm::scale(M, glm::vec3(fenceStretch, fenceScale, fenceScale));
-
             glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &M[0][0]);
             glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * M)[0][0]);
-            fenceMesh.draw(shader);
-        }
 
-        //front face
-        for (int i = -COURTYARD_SIZE; i <= COURTYARD_SIZE; i++) {
-            float x = i * FENCE_POS_STEP; float z = COURTYARD_SIZE * FENCE_POS_STEP;
-            float y = getTerrainHeight(x, z) + fenceYOffset;
-            if (i == 0) continue;
+            if (i == 0) {
+                if (!isBackGateOpen) specialFenceMesh.draw(shader);
+            }
+            else fenceMesh.draw(shader);
 
-            glm::mat4 M = glm::translate(glm::mat4(1.0), glm::vec3(x, y, z));
-
+            //front fence
+            z = COURTYARD_SIZE * FENCE_POS_STEP;
+            y = getTerrainHeight(x, z) + fenceYOffset;
+            if (i == 0 && !isGateClosed) continue;
+            M = glm::translate(glm::mat4(1.0), glm::vec3(x, y, z));
             if (i == -1) M = glm::rotate(M, glm::radians(90.0f), glm::vec3(0, 1, 0));
             if (i == 1) M = glm::rotate(M, glm::radians(-90.0f), glm::vec3(0, 1, 0));
-
             M = glm::scale(M, glm::vec3(fenceStretch, fenceScale, fenceScale));
-
             glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &M[0][0]);
             glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * M)[0][0]);
             fenceMesh.draw(shader);
         }
 
-        //left fence
-        for (int i = -COURTYARD_BACK_DEPTH; i <= COURTYARD_SIZE; i++) {
-            float x = -COURTYARD_SIZE * FENCE_POS_STEP;
-            float z = i * FENCE_POS_STEP;
-            float y = getTerrainHeight(x, z) + fenceYOffset;
-
-            glm::mat4 M = glm::translate(glm::mat4(1.0), glm::vec3(x, y, z));
-            M = glm::rotate(M, glm::radians(90.0f), glm::vec3(0, 1, 0));
-            M = glm::scale(M, glm::vec3(fenceStretch, fenceScale, fenceScale));
-
-            glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &M[0][0]);
-            glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * M)[0][0]);
-            fenceMesh.draw(shader);
+        //side walls
+        float blockSize = 4.0f;
+        float targetTopY = 25.0f;
+        for (float z = -COURTYARD_BACK_DEPTH * FENCE_POS_STEP; z <= COURTYARD_SIZE * FENCE_POS_STEP; z += blockSize) {
+            float wallX_Left = -COURTYARD_SIZE * FENCE_POS_STEP;
+            float groundY_Left = getTerrainHeight(wallX_Left, z) + groundOffset;
+            for (float y = groundY_Left + blockSize / 2.0f; y < targetTopY; y += blockSize) {
+                glm::mat4 M = glm::translate(glm::mat4(1.0), glm::vec3(wallX_Left, y, z));
+                M = glm::scale(M, glm::vec3(blockSize * 0.5f));
+                glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &M[0][0]);
+                glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * M)[0][0]);
+                cubeMesh.draw(shader);
+            }
+            float wallX_Right = COURTYARD_SIZE * FENCE_POS_STEP;
+            float groundY_Right = getTerrainHeight(wallX_Right, z) + groundOffset;
+            for (float y = groundY_Right + blockSize / 2.0f; y < targetTopY; y += blockSize) {
+                glm::mat4 M = glm::translate(glm::mat4(1.0), glm::vec3(wallX_Right, y, z));
+                M = glm::scale(M, glm::vec3(blockSize * 0.5f));
+                glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &M[0][0]);
+                glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * M)[0][0]);
+                cubeMesh.draw(shader);
+            }
         }
 
-        //right fence
-        for (int i = -COURTYARD_BACK_DEPTH; i <= COURTYARD_SIZE; i++) {
-            float x = COURTYARD_SIZE * FENCE_POS_STEP;
-            float z = i * FENCE_POS_STEP;
-            float y = getTerrainHeight(x, z) + fenceYOffset;
-
-            glm::mat4 M = glm::translate(glm::mat4(1.0), glm::vec3(x, y, z));
-            M = glm::rotate(M, glm::radians(90.0f), glm::vec3(0, 1, 0));
-            M = glm::scale(M, glm::vec3(fenceStretch, fenceScale, fenceScale));
-
-            glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &M[0][0]);
-            glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * M)[0][0]);
-            fenceMesh.draw(shader);
-        }
-        //draw tombstones
-        glUniform1i(loc_EnableTerrain, 0);
         for (auto& tomb : tombstones) {
             glm::mat4 M = glm::translate(glm::mat4(1.0), tomb.pos);
             M = glm::rotate(M, glm::radians(tomb.rotation), glm::vec3(0, 1, 0));
@@ -567,21 +956,15 @@ int main()
             tombstoneMesh.draw(shader);
         }
 
-        //draw ghosts
-        shader.use();
-        glUniform1i(loc_EnableTerrain, 0);
-
         for (auto& g : ghosts) {
             float currentY = getTerrainHeight(g.pos.x, g.pos.z) + groundOffset + 5.0f;
             glm::mat4 M = glm::translate(glm::mat4(1.0), glm::vec3(g.pos.x, currentY, g.pos.z));
             M = glm::scale(M, glm::vec3(4.0f));
-
             glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &M[0][0]);
             glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * M)[0][0]);
             ghostMesh.draw(shader);
         }
 
-        //draw food
         for (auto& f : foods) {
             if (f.active) {
                 glm::mat4 M = glm::translate(glm::mat4(1.0), f.pos);
@@ -592,25 +975,24 @@ int main()
             }
         }
 
-        //draw weapon
-        if (!hasWeapon) {
-            float wY = getTerrainHeight(weaponPos.x, weaponPos.z) + groundOffset + 7.0f;
-            glm::mat4 M = glm::translate(glm::mat4(1.0), glm::vec3(weaponPos.x, wY, weaponPos.z));
-
-            M = glm::rotate(M, (float)glfwGetTime() * 1.0f, glm::vec3(0, 1, 0));
-            M = glm::scale(M, glm::vec3(0.015f));
-
-            glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &M[0][0]);
-            glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * M)[0][0]);
-            weaponMesh.draw(shader);
-        }
-
-        drawTaskUI(showTaskDescription);
+        drawTaskUI(showTaskDescription, currentTask);
         drawHealthBar3D(playerPos, playerHealth, View, Proj);
+        if (playerHealth < 50) glUniform3f(loc_LightColor, lightColor.x * 0.5f, 0.0f, 0.0f);
 
-        if (playerHealth < 50) {
-            glUniform3f(loc_LightColor, lightColor.x * 0.5f, 0.0f, 0.0f);
+        if (isNearCreature && !spellCast && !isPerformingRitual && !ritualCompleted) {
+            drawInteractionPrompt();
         }
+        else if (isPerformingRitual) {
+            drawRitualUI();
+        }
+        else if (ritualCompleted && isNearCreature) {
+            glDisable(GL_DEPTH_TEST);
+            glUseProgram(0);
+            glColor3f(0.0f, 1.0f, 0.0f);
+            
+            glEnable(GL_DEPTH_TEST);
+        }
+
         window.update();
     }
 }
@@ -620,14 +1002,100 @@ float getTerrainHeight(float x, float z) {
 }
 
 void processKeyboardInput() {
+    glm::vec3 oldPos = playerPos;
+
     float s = playerSpeed * deltaTime;
     float rs = 2.0f * deltaTime;
+
     isMoving = false;
+
     if (window.isPressed(GLFW_KEY_W)) { playerPos.z -= s; playerRotation = 180.0f; isMoving = true; }
     if (window.isPressed(GLFW_KEY_S)) { playerPos.z += s; playerRotation = 0.0f; isMoving = true; }
     if (window.isPressed(GLFW_KEY_A)) { playerPos.x -= s; playerRotation = -90.0f; isMoving = true; }
     if (window.isPressed(GLFW_KEY_D)) { playerPos.x += s; playerRotation = 90.0f; isMoving = true; }
-    if (window.isPressed(GLFW_KEY_SPACE) && !isJumping) { playerVelocityY = jumpForce; isJumping = true; }
+
+    if (window.isPressed(GLFW_KEY_SPACE) && !isJumping) {
+        playerVelocityY = jumpForce;
+        isJumping = true;
+        isWalkingSoundPlaying = false;
+        if (!isPerformingRitual) {
+            PlaySound(TEXT("Resources/Sounds/jump.wav"), NULL, SND_FILENAME | SND_ASYNC);
+        }
+    }
+
     if (window.isPressed(GLFW_KEY_R)) { cameraAngle -= rs; }
     if (window.isPressed(GLFW_KEY_F)) { cameraAngle += rs; }
+
+    //audio logic for walk
+    if (isMoving && !isJumping && !isWalkingSoundPlaying && !isPerformingRitual) {
+        PlaySound(TEXT("Resources/Sounds/walk.wav"), NULL, SND_FILENAME | SND_ASYNC | SND_LOOP);
+        isWalkingSoundPlaying = true;
+    }
+
+    else if ((!isMoving || isJumping || isPerformingRitual) && isWalkingSoundPlaying) {
+        if (!isJumping) {
+            PlaySound(NULL, 0, 0);
+        }
+        isWalkingSoundPlaying = false;
+    }
+
+    float limitX = (COURTYARD_SIZE * FENCE_POS_STEP) - 2.0f;
+    float limitZ_Back = -(COURTYARD_BACK_DEPTH * FENCE_POS_STEP) + 2.0f;
+    float limitZ_Front = (COURTYARD_SIZE * FENCE_POS_STEP) - 2.0f;
+
+    bool wasInside = oldPos.z >= limitZ_Back;
+
+    if (wasInside) {
+        if (playerPos.x > limitX) playerPos.x = limitX;
+        if (playerPos.x < -limitX) playerPos.x = -limitX;
+
+        if (playerPos.z < limitZ_Back) {
+            bool isAtGateGap = abs(playerPos.x) < 6.0f;
+            if (isBackGateOpen && isAtGateGap) {
+            }
+            else {
+                playerPos.z = limitZ_Back;
+            }
+        }
+    }
+    else {
+        if (playerPos.z > limitZ_Back) {
+            bool isAtGateGap = abs(playerPos.x) < 6.0f;
+            if (isBackGateOpen && isAtGateGap) {
+            }
+            else {
+                playerPos.z = limitZ_Back - 0.1f;
+            }
+        }
+    }
+
+    bool isInsideGap = abs(playerPos.x) < 5.0f;
+    if (isGateClosed) {
+        if (playerPos.z > limitZ_Front) playerPos.z = limitZ_Front;
+    }
+    else {
+        if (!isInsideGap) {
+            if (playerPos.z > limitZ_Front && playerPos.z < limitZ_Front + 4.0f) {
+                if (oldPos.z > limitZ_Front + 1.0f) playerPos.z = limitZ_Front + 4.0f;
+                else playerPos.z = limitZ_Front;
+            }
+        }
+    }
+
+    float playerRadius = 1.5f;
+    float tombRadius = 2.5f;
+    float minDistance = playerRadius + tombRadius;
+
+    for (const auto& tomb : tombstones) {
+        float dx = playerPos.x - tomb.pos.x;
+        float dz = playerPos.z - tomb.pos.z;
+        float distance = (float)sqrt(dx * dx + dz * dz);
+
+        if (distance < minDistance) {
+            float pushX = dx / distance;
+            float pushZ = dz / distance;
+            playerPos.x = tomb.pos.x + pushX * minDistance;
+            playerPos.z = tomb.pos.z + pushZ * minDistance;
+        }
+    }
 }
