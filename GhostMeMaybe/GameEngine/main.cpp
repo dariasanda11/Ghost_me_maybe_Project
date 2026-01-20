@@ -57,16 +57,152 @@ std::vector<StaticObject> tombstones;
 
 Mesh tombstoneMesh;
 
+//new objects
+struct Ghost {
+	glm::vec3 pos;
+	float startX;
+	float speed;
+	float range;
+};
+std::vector<Ghost> ghosts;
+
+struct Food {
+	glm::vec3 pos;
+	bool active;
+};
+std::vector<Food> foods;
+
+glm::vec3 weaponPos = glm::vec3(0.0f, 0.0f, -80.0f); 
+bool hasWeapon = false;
+float playerHealth = 100.0f;
+bool gameOver = false;
+
+Mesh ghostMesh;
+Mesh foodMesh;
+Mesh weaponMesh;
 
 //time
 float deltaTime = 0.0f;
 float lastFrame = 0.0f;
+
+// ui task settings
+bool showTaskDescription = false;
+bool mouseWasPressed = false; 
+
 
 Window window("Game Engine - Graveyard Final", 800, 800);
 
 void processKeyboardInput();
 float getTerrainHeight(float x, float z);
 
+//healthbar
+void drawHealthBar3D(glm::vec3 playerPos, float health, glm::mat4 View, glm::mat4 Proj) {
+	glDisable(GL_DEPTH_TEST);
+	glUseProgram(0);
+
+	glm::vec4 pos = Proj * View * glm::vec4(playerPos.x, playerPos.y + 20.0f, playerPos.z, 1.0f);
+
+	if (pos.w <= 0) return;
+
+	float screenX = pos.x / pos.w;
+	float screenY = pos.y / pos.w;
+
+	float fullWidth = 0.3f;
+	float barWidth = fullWidth * (health / 100.0f);
+	float height = 0.03f;
+
+	glColor3f(0.1f, 0.1f, 0.1f);
+	glBegin(GL_QUADS);
+	glVertex2f(screenX - fullWidth / 2, screenY);
+	glVertex2f(screenX + fullWidth / 2, screenY);
+	glVertex2f(screenX + fullWidth / 2, screenY + height);
+	glVertex2f(screenX - fullWidth / 2, screenY + height);
+	glEnd();
+
+	if (health > 30) glColor3f(0.0f, 1.0f, 0.0f);
+	else glColor3f(1.0f, 0.0f, 0.0f);
+
+	glBegin(GL_QUADS);
+	glVertex2f(screenX - fullWidth / 2, screenY);
+	glVertex2f(screenX - fullWidth / 2 + barWidth, screenY);
+	glVertex2f(screenX - fullWidth / 2 + barWidth, screenY + height);
+	glVertex2f(screenX - fullWidth / 2, screenY + height);
+	glEnd();
+
+	glEnable(GL_DEPTH_TEST);
+}
+//letters
+void drawLineText(const std::string& text, float x, float y, float scale) {
+	glLineWidth(2.0f);
+	glColor3f(1.0f, 1.0f, 1.0f);
+
+	float offset = 0.0f;
+	for (char c : text) {
+		float cx = x + offset;
+		glBegin(GL_LINES);
+
+		if (c == 'T') { glVertex2f(cx, y + scale); glVertex2f(cx + scale, y + scale); glVertex2f(cx + scale / 2, y + scale); glVertex2f(cx + scale / 2, y); }
+		else if (c == 'A') { glVertex2f(cx, y); glVertex2f(cx + scale / 2, y + scale); glVertex2f(cx + scale / 2, y + scale); glVertex2f(cx + scale, y); glVertex2f(cx + scale / 4, y + scale / 2); glVertex2f(cx + 3 * scale / 4, y + scale / 2); }
+		else if (c == 'S') { glVertex2f(cx + scale, y + scale); glVertex2f(cx, y + scale); glVertex2f(cx, y + scale); glVertex2f(cx, y + scale / 2); glVertex2f(cx, y + scale / 2); glVertex2f(cx + scale, y + scale / 2); glVertex2f(cx + scale, y + scale / 2); glVertex2f(cx + scale, y); glVertex2f(cx + scale, y); glVertex2f(cx, y); }
+		else if (c == 'K') { glVertex2f(cx, y); glVertex2f(cx, y + scale); glVertex2f(cx, y + scale / 2); glVertex2f(cx + scale, y + scale); glVertex2f(cx, y + scale / 2); glVertex2f(cx + scale, y); }
+		else if (c == '1') { glVertex2f(cx + scale / 2, y); glVertex2f(cx + scale / 2, y + scale); glVertex2f(cx + scale / 4, y + 0.8f * scale); glVertex2f(cx + scale / 2, y + scale); }
+		else if (c == 'E') { glVertex2f(cx, y); glVertex2f(cx, y + scale); glVertex2f(cx, y + scale); glVertex2f(cx + scale, y + scale); glVertex2f(cx, y + scale / 2); glVertex2f(cx + 0.7f * scale, y + scale / 2); glVertex2f(cx, y); glVertex2f(cx + scale, y); }
+		else if (c == 'R') { glVertex2f(cx, y); glVertex2f(cx, y + scale); glVertex2f(cx, y + scale); glVertex2f(cx + scale, y + scale); glVertex2f(cx + scale, y + scale); glVertex2f(cx + scale, y + scale / 2); glVertex2f(cx + scale, y + scale / 2); glVertex2f(cx, y + scale / 2); glVertex2f(cx + scale / 2, y + scale / 2); glVertex2f(cx + scale, y); }
+		else if (c == 'U') { glVertex2f(cx, y + scale); glVertex2f(cx, y); glVertex2f(cx, y); glVertex2f(cx + scale, y); glVertex2f(cx + scale, y); glVertex2f(cx + scale, y + scale); }
+		else if (c == 'P') { glVertex2f(cx, y); glVertex2f(cx, y + scale); glVertex2f(cx, y + scale); glVertex2f(cx + scale, y + scale); glVertex2f(cx + scale, y + scale); glVertex2f(cx + scale, y + scale / 2); glVertex2f(cx + scale, y + scale / 2); glVertex2f(cx, y + scale / 2); }
+		else if (c == 'H') { glVertex2f(cx, y); glVertex2f(cx, y + scale); glVertex2f(cx + scale, y); glVertex2f(cx + scale, y + scale); glVertex2f(cx, y + scale / 2); glVertex2f(cx + scale, y + scale / 2); }
+		else if (c == 'G') { glVertex2f(cx + scale, y + scale); glVertex2f(cx, y + scale); glVertex2f(cx, y + scale); glVertex2f(cx, y); glVertex2f(cx, y); glVertex2f(cx + scale, y); glVertex2f(cx + scale, y); glVertex2f(cx + scale, y + scale / 2); glVertex2f(cx + scale, y + scale / 2); glVertex2f(cx + scale / 2, y + scale / 2); }
+		else if (c == 'O') { glVertex2f(cx, y); glVertex2f(cx, y + scale); glVertex2f(cx, y + scale); glVertex2f(cx + scale, y + scale); glVertex2f(cx + scale, y + scale); glVertex2f(cx + scale, y); glVertex2f(cx + scale, y); glVertex2f(cx, y); }
+		else if (c == 'W') { glVertex2f(cx, y + scale); glVertex2f(cx + 0.2f * scale, y); glVertex2f(cx + 0.2f * scale, y); glVertex2f(cx + 0.5f * scale, y + 0.4f * scale); glVertex2f(cx + 0.5f * scale, y + 0.4f * scale); glVertex2f(cx + 0.8f * scale, y); glVertex2f(cx + 0.8f * scale, y); glVertex2f(cx + scale, y + scale); }
+		else if (c == 'F') { glVertex2f(cx, y); glVertex2f(cx, y + scale); glVertex2f(cx, y + scale); glVertex2f(cx + scale, y + scale); glVertex2f(cx, y + scale / 2); glVertex2f(cx + scale / 2, y + scale / 2); }
+		else if (c == 'I') { glVertex2f(cx + scale / 2, y); glVertex2f(cx + scale / 2, y + scale); glVertex2f(cx, y + scale); glVertex2f(cx + scale, y + scale); glVertex2f(cx, y); glVertex2f(cx + scale, y); }
+		else if (c == 'N') { glVertex2f(cx, y); glVertex2f(cx, y + scale); glVertex2f(cx, y + scale); glVertex2f(cx + scale, y); glVertex2f(cx + scale, y); glVertex2f(cx + scale, y + scale); }
+		else if (c == 'D') { glVertex2f(cx, y); glVertex2f(cx, y + scale); glVertex2f(cx, y + scale); glVertex2f(cx + 0.8f * scale, y + 0.8f * scale); glVertex2f(cx + 0.8f * scale, y + 0.8f * scale); glVertex2f(cx + 0.8f * scale, y + 0.2f * scale); glVertex2f(cx + 0.8f * scale, y + 0.2f * scale); glVertex2f(cx + 0.8f * scale, y + 0.2f * scale); glVertex2f(cx, y); }
+
+		glEnd();
+		offset += scale * 1.3f;
+		if (c == ' ') offset += scale * 0.6f;
+	}
+}
+void drawTaskUI(bool showMessage) {
+	glDisable(GL_DEPTH_TEST);
+	glUseProgram(0);
+
+	// task button
+	glColor3f(0.2f, 0.2f, 0.4f);
+	glBegin(GL_QUADS);
+	glVertex2f(0.6f, 0.95f);
+	glVertex2f(0.95f, 0.95f);
+	glVertex2f(0.95f, 0.85f);
+	glVertex2f(0.6f, 0.85f);
+	glEnd();
+	drawLineText("TASKS", 0.65f, 0.88f, 0.035f);
+
+	// task description
+	if (showMessage) {
+		glColor4f(0.0f, 0.0f, 0.0f, 0.85f);
+		glBegin(GL_QUADS);
+		glVertex2f(-0.7f, 0.6f);
+		glVertex2f(0.7f, 0.6f);
+		glVertex2f(0.7f, 0.1f);
+		glVertex2f(-0.7f, 0.1f);
+		glEnd();
+
+		glColor3f(1.0f, 1.0f, 1.0f);
+		glBegin(GL_LINE_LOOP);
+		glVertex2f(-0.7f, 0.6f);
+		glVertex2f(0.7f, 0.6f);
+		glVertex2f(0.7f, 0.1f);
+		glVertex2f(-0.7f, 0.1f);
+		glEnd();
+
+		drawLineText("TASK 1", -0.15f, 0.45f, 0.06f);
+		drawLineText("PASS THE GHOSTS", -0.45f, 0.32f, 0.045f);
+		drawLineText("AND FIND THE WEAPON", -0.55f, 0.20f, 0.045f);
+	}
+
+	glEnable(GL_DEPTH_TEST);
+}
 
 int main()
 {
@@ -87,13 +223,17 @@ int main()
 	GLuint texMoon = loadBMP("Resources/Textures/rock.bmp");
 	GLuint texFence = loadBMP("Resources/Textures/fence.bmp");
 	GLuint texRock = loadBMP("Resources/Textures/rock.bmp");
+	GLuint texOrange = loadBMP("Resources/Textures/orange.bmp");
+	GLuint texWood = loadBMP("Resources/Textures/wood.bmp");
 
 
 	std::vector<Texture> tGirl; tGirl.push_back(Texture()); tGirl[0].id = texGirl; tGirl[0].type = "texture_diffuse";
 	std::vector<Texture> tGrass; tGrass.push_back(Texture()); tGrass[0].id = texGrass; tGrass[0].type = "texture_diffuse";
 	std::vector<Texture> tFence; tFence.push_back(Texture()); tFence[0].id = texFence; tFence[0].type = "texture_diffuse";
 	std::vector<Texture> tRock; tRock.push_back(Texture()); tRock[0].id = texRock; tRock[0].type = "texture_diffuse"; 
-
+	std::vector<Texture> tOrange; tOrange.push_back(Texture()); tOrange[0].id = texOrange; tOrange[0].type = "texture_diffuse";
+	std::vector<Texture> tWood; tWood.push_back(Texture()); tWood[0].id = texWood; tWood[0].type = "texture_diffuse";
+	
 	MeshLoaderObj loader;
 	Mesh playerMesh = loader.loadObj("Resources/Models/girl.obj", tGirl);
 	Mesh moonMesh = loader.loadObj("Resources/Models/sphere.obj");
@@ -115,6 +255,21 @@ int main()
 	
 		tombstones.push_back({ glm::vec3(rx, ry, rz), (float)(rand() % 360), 0.15f });
 	}
+	ghosts.push_back({ glm::vec3(-20, 0, -30), -20.0f, 1.5f, 25.0f });
+	ghosts.push_back({ glm::vec3(20, 0, -50),  20.0f, 2.0f, 30.0f });
+	ghosts.push_back({ glm::vec3(0, 0, -70),   0.0f,  1.8f, 20.0f });
+
+    //food
+	for (int i = 0; i < 6; i++) {
+		float rx = (float)(rand() % 100 - 50);
+		float rz = (float)(rand() % 100 - 50);
+		float ry = getTerrainHeight(rx, rz) + groundOffset;
+		foods.push_back({ glm::vec3(rx, ry, rz), true });
+	}
+	//meshes load
+	ghostMesh = loader.loadObj("Resources/Models/ghost.obj", tOrange); 
+	foodMesh = loader.loadObj("Resources/Models/food.obj", tOrange);
+	weaponMesh = loader.loadObj("Resources/Models/weapon.obj", tWood); 
 	
 	shader.use();
 	GLuint loc_MVP = glGetUniformLocation(shader.getId(), "MVP");
@@ -148,6 +303,27 @@ int main()
 		if (deltaTime > 0.1f) deltaTime = 0.1f;
 
 		processKeyboardInput();
+		double mouseX, mouseY;
+		glfwGetCursorPos(window.getWindow(), &mouseX, &mouseY);
+		
+		float ndcX = (float)(mouseX / window.getWidth() * 2.0f - 1.0f);
+		float ndcY = (float)(1.0f - mouseY / window.getHeight() * 2.0f); 
+		
+		int mouseState = glfwGetMouseButton(window.getWindow(), GLFW_MOUSE_BUTTON_LEFT);
+
+		if (mouseState == GLFW_PRESS && !mouseWasPressed) {
+			if (ndcX > 0.6f && ndcX < 0.95f && ndcY > 0.85f && ndcY < 0.95f) {
+				showTaskDescription = !showTaskDescription; 
+
+				if (showTaskDescription) {
+					std::cout << "TASK 1: Pass the ghosts and find the weapon!" << std::endl;
+				}
+			}
+			mouseWasPressed = true;
+		}
+		else if (mouseState == GLFW_RELEASE) {
+			mouseWasPressed = false;
+		}
 
 		//physics
 		playerVelocityY -= gravity * deltaTime;
@@ -195,6 +371,41 @@ int main()
 		glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * ModelP)[0][0]);
 		playerMesh.draw(shader);
 
+		if (!gameOver) {
+			for (auto& g : ghosts) {
+				g.pos.x = g.startX + sin(glfwGetTime() * g.speed) * g.range;
+
+				float dx = playerPos.x - g.pos.x;
+				float dz = playerPos.z - g.pos.z;
+				float distanceXZ = sqrt(dx * dx + dz * dz);
+
+				if (distanceXZ < 6.0f) {
+					playerHealth -= 50.0f * deltaTime; 
+					std::cout << "GHOST ATTACK! Health: " << (int)playerHealth << std::endl;
+				}
+			}
+			for (auto& f : foods) {
+				if (f.active) {
+					float dist = glm::distance(playerPos, f.pos);
+					if (dist < 4.0f) {
+						f.active = false;
+						playerHealth = glm::min(100.0f, playerHealth + 20.0f);
+						std::cout << "Healed! Health: " << (int)playerHealth << std::endl;
+					}
+				}
+			}
+
+			float distToWeapon = glm::distance(playerPos, weaponPos);
+			if (distToWeapon < 5.0f && !hasWeapon) {
+				hasWeapon = true;
+				std::cout << "YOU GOT THE WEAPON! MISSION ACCOMPLISHED!" << std::endl;
+			}
+
+			if (playerHealth <= 0) {
+				gameOver = true;
+				std::cout << "GAME OVER! The ghosts caught you." << std::endl;
+			}
+		}
 		//grass
 		glUniform1i(loc_EnableTerrain, 1);
 		glUniform1f(loc_TerrFreq, TERRAIN_FREQ);
@@ -283,6 +494,52 @@ int main()
 			glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &M[0][0]);
 			glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * M)[0][0]);
 			tombstoneMesh.draw(shader);
+		}
+
+		//ghosts
+		shader.use();
+		glUniform1i(loc_EnableTerrain, 0); 
+
+		for (auto& g : ghosts) {
+			float currentY = getTerrainHeight(g.pos.x, g.pos.z) + groundOffset + 5.0f; 
+			glm::mat4 M = glm::translate(glm::mat4(1.0), glm::vec3(g.pos.x, currentY, g.pos.z));
+			M = glm::scale(M, glm::vec3(4.0f)); 
+
+			glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &M[0][0]);
+			glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * M)[0][0]);
+			ghostMesh.draw(shader);
+		}
+
+		//food
+		for (auto& f : foods) {
+			if (f.active) {
+				glm::mat4 M = glm::translate(glm::mat4(1.0), f.pos);
+				M = glm::scale(M, glm::vec3(0.5f)); 
+				glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &M[0][0]);
+				glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * M)[0][0]);
+				foodMesh.draw(shader);
+			}
+		}
+
+		// weapon
+		if (!hasWeapon) {
+			float wY = getTerrainHeight(weaponPos.x, weaponPos.z) + groundOffset + 1.0f;
+			glm::mat4 M = glm::translate(glm::mat4(1.0), glm::vec3(weaponPos.x, wY, weaponPos.z));
+
+			M = glm::rotate(M, (float)glfwGetTime() * 1.0f, glm::vec3(0, 1, 0)); 
+		
+			M = glm::scale(M, glm::vec3(0.2f));
+
+			glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &M[0][0]);
+			glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * M)[0][0]);
+			weaponMesh.draw(shader);
+		}
+
+		drawTaskUI(showTaskDescription);
+		drawHealthBar3D(playerPos, playerHealth, View, Proj);
+
+		if (playerHealth < 50) {
+			glUniform3f(loc_LightColor, lightColor.x * 0.5f, 0.0f, 0.0f); 
 		}
 
 		window.update();
