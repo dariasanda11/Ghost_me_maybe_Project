@@ -24,12 +24,12 @@
 #include "Model Loading\meshLoaderObj.h"
 
 
-//terrain
+// terrain
 const float TERRAIN_FREQ = 0.08f;
 const float TERRAIN_AMP = 4.0f;
 const float TERRAIN_OFFSET = -3.0f;
 
-//courtyard
+// courtyard
 const int COURTYARD_SIZE = 6;
 const int COURTYARD_BACK_DEPTH = 10;
 const float FENCE_POS_STEP = 10.0f;
@@ -44,6 +44,7 @@ std::vector<glm::vec3> platforms;
 
 float fenceScale = 15.0f;
 float fenceStretch = 7.5f;
+
 float fenceYOffset = 12.0f;
 float groundOffset = 12.0f;
 
@@ -114,6 +115,7 @@ Mesh tombstoneMesh;
 glm::vec3 respawnPos = glm::vec3(0.0f, 15.0f, -190.0f);
 bool isWaitingForRespawn = false;
 
+//tasks
 struct Ghost {
 	glm::vec3 pos;
 	float startX;
@@ -133,15 +135,16 @@ bool hasWeapon = false;
 float playerHealth = 100.0f;
 bool gameOver = false;
 
-// meshes
+// meshes for new items
 Mesh ghostMesh;
 Mesh foodMesh;
 Mesh weaponMesh;
 
+//time
 float deltaTime = 0.0f;
 float lastFrame = 0.0f;
 
-//task settings
+//tasks settings
 bool showTaskDescription = false;
 bool mouseWasPressed = false;
 
@@ -165,7 +168,7 @@ void drawHealthBar3D(glm::vec3 playerPos, float health, glm::mat4 View, glm::mat
 	float barWidth = fullWidth * (health / 100.0f);
 	float height = 0.03f;
 
-	// background
+	//background
 	glColor3f(0.1f, 0.1f, 0.1f);
 	glBegin(GL_QUADS);
 	glVertex2f(screenX - fullWidth / 2, screenY);
@@ -174,7 +177,7 @@ void drawHealthBar3D(glm::vec3 playerPos, float health, glm::mat4 View, glm::mat
 	glVertex2f(screenX - fullWidth / 2, screenY + height);
 	glEnd();
 
-	// health
+	//health
 	if (health > 30) glColor3f(0.0f, 1.0f, 0.0f);
 	else glColor3f(1.0f, 0.0f, 0.0f);
 
@@ -193,6 +196,7 @@ void drawLineText(const std::string& text, float x, float y, float scale) {
 	glColor3f(1.0f, 1.0f, 1.0f);
 
 	float offset = 0.0f;
+
 	float s = scale;
 	float w = scale;
 	float h = scale / 2.0f;
@@ -426,12 +430,23 @@ void drawLineText(const std::string& text, float x, float y, float scale) {
 	}
 }
 
-//interaction prompt
 void drawInteractionPrompt() {
 	glDisable(GL_DEPTH_TEST);
 	glUseProgram(0);
 
 	drawLineText("PRESS X TO START", -0.6f, -0.8f, 0.05f);
+
+	glEnable(GL_DEPTH_TEST);
+}
+void drawRespawnPrompt() {
+	glDisable(GL_DEPTH_TEST);
+	glUseProgram(0);
+
+	glColor3f(1.0f, 0.0f, 0.0f);
+	drawLineText("YOU ARE LOST IN THE VOID", -0.7f, 0.1f, 0.06f);
+
+	glColor3f(1.0f, 1.0f, 1.0f);
+	drawLineText("PRESS P TO RESPAWN", -0.45f, -0.1f, 0.05f);
 
 	glEnable(GL_DEPTH_TEST);
 }
@@ -455,7 +470,7 @@ void drawTaskUI(bool showMessage, int stage) {
 	glDisable(GL_DEPTH_TEST);
 	glUseProgram(0);
 
-	//Task Button
+	//task button
 	glColor3f(0.2f, 0.2f, 0.4f);
 	glBegin(GL_QUADS);
 	glVertex2f(0.6f, 0.95f);
@@ -465,7 +480,7 @@ void drawTaskUI(bool showMessage, int stage) {
 	glEnd();
 	drawLineText("TASKS", 0.65f, 0.88f, 0.035f);
 
-	// Task Description Box
+	//task description box
 	if (showMessage) {
 		glColor4f(0.0f, 0.0f, 0.0f, 0.85f);
 		glBegin(GL_QUADS);
@@ -483,6 +498,7 @@ void drawTaskUI(bool showMessage, int stage) {
 		glVertex2f(-0.7f, 0.1f);
 		glEnd();
 
+		//tasks
 		if (stage == 1) {
 			// task 1
 			drawLineText("TASK 1", -0.15f, 0.45f, 0.06f);
@@ -500,12 +516,13 @@ void drawTaskUI(bool showMessage, int stage) {
 			drawLineText("TASK 3", -0.15f, 0.45f, 0.06f);
 			drawLineText("USE THE KEY TO OPEN", -0.55f, 0.32f, 0.045f);
 			drawLineText("THE GATE BY CLICKING", -0.55f, 0.22f, 0.045f);
+
 			extern int gateClicks;
 			std::string progressText = "IT 3 TIMES (" + std::to_string(gateClicks) + "/3)";
 			drawLineText(progressText, -0.45f, 0.12f, 0.045f);
 		}
 		else if (stage == 4) {
-			//task4
+			// task 4
 			drawLineText("TASK 4", -0.15f, 0.45f, 0.06f);
 			drawLineText("HELP THE MONSTER", -0.50f, 0.32f, 0.045f);
 			drawLineText("WITH THE SPELL", -0.45f, 0.22f, 0.045f);
@@ -515,6 +532,17 @@ void drawTaskUI(bool showMessage, int stage) {
 			drawLineText("TASK 5", -0.15f, 0.45f, 0.06f);
 			drawLineText("CROSS THE VOID", -0.45f, 0.32f, 0.045f);
 			drawLineText("USING THE PLATFORMS", -0.52f, 0.22f, 0.045f);
+		}
+		else if (stage == 6) {
+			// task 6
+			drawLineText("TASK 6", -0.15f, 0.45f, 0.06f);
+			drawLineText("FIND THE HOLY WATER", -0.50f, 0.32f, 0.045f);
+			drawLineText("AND DEFEAT THE DEMON", -0.50f, 0.22f, 0.045f);
+		}
+		else if (stage == 7) {
+			// task 7
+			drawLineText("FINAL TASK", -0.22f, 0.45f, 0.06f);
+			drawLineText("CELEBRATE WITH THE GIRLS!", -0.65f, 0.32f, 0.045f);
 		}
 	}
 
@@ -553,7 +581,8 @@ int main()
 	GLuint texChurch = loadBMP("Resources/Textures/church.bmp");
 	GLuint texHolyWater = loadBMP("Resources/Textures/holyWater.bmp");
 	GLuint texDemon = loadBMP("Resources/Textures/demon.bmp");
-	std::cout << "DEBUG: ID Textura Demon = " << texDemon << " | ID Textura Sticla = " << texHolyWater << std::endl;
+	GLuint texGirl1 = loadBMP("Resources/Textures/girl1.bmp");
+	GLuint texGirl2 = loadBMP("Resources/Textures/girl2.bmp");
 
 	std::vector<Texture> tGirl; tGirl.push_back(Texture()); tGirl[0].id = texGirl; tGirl[0].type = "texture_diffuse";
 	std::vector<Texture> tGrass; tGrass.push_back(Texture()); tGrass[0].id = texGrass; tGrass[0].type = "texture_diffuse";
@@ -572,6 +601,8 @@ int main()
 	std::vector<Texture> tChurch; tChurch.push_back(Texture()); tChurch[0].id = texChurch; tChurch[0].type = "texture_diffuse";
 	std::vector<Texture> tHolyWater; tHolyWater.push_back(Texture()); tHolyWater[0].id = texHolyWater; tHolyWater[0].type = "texture_diffuse";
 	std::vector<Texture> tDemon; tDemon.push_back(Texture()); tDemon[0].id = texDemon; tDemon[0].type = "texture_diffuse";
+	std::vector<Texture> tGirl1; tGirl1.push_back(Texture()); tGirl1[0].id = texGirl1; tGirl1[0].type = "texture_diffuse";
+	std::vector<Texture> tGirl2; tGirl2.push_back(Texture()); tGirl2[0].id = texGirl2; tGirl2[0].type = "texture_diffuse";
 
 
 	MeshLoaderObj loader;
@@ -591,6 +622,8 @@ int main()
 	Mesh curchMesh = loader.loadObj("Resources/Models/church.obj", tChurch);
 	Mesh holyWaterMesh = loader.loadObj("Resources/Models/holyWater.obj", tHolyWater);
 	Mesh demonMesh = loader.loadObj("Resources/Models/demon.obj", tDemon);
+	Mesh girl1Mesh = loader.loadObj("Resources/Models/Girl2.obj", tGirl1);
+	Mesh girl2Mesh = loader.loadObj("Resources/Models/Girl2.obj", tGirl2);
 
 	// generate random positions
 	tombstones.clear();
@@ -653,7 +686,10 @@ int main()
 	int currentTask = 1;
 	respawnPos = glm::vec3(0.0f, 15.0f, -180.0f);
 
+	//church position
 	glm::vec3 churchPos = glm::vec3(0.0f, groundOffset, VOID_END_Z - 100.0f);
+
+	//holy water position
 	glm::vec3 holyWaterPos = churchPos + glm::vec3(15.0f, 0.0f, 90.0f);
 	bool hasHolyWater = false;
 
@@ -665,7 +701,13 @@ int main()
 	float splashTimer = 0.0f;
 	float splashDuration = 0.5f;
 	glm::vec3 splashPos;
-	// void
+
+	glm::vec3 girl1Pos = glm::vec3(0, 0, 0);
+	glm::vec3 girl2Pos = glm::vec3(0, 0, 0);
+	float girlsExitProgress = 0.0f;
+	bool startGirlsAnimation = false;
+
+	//void
 	float currentPlatZ = VOID_START_Z - 10.0f;
 	float currentPlatX = 0.0f;
 	bool toggleSide = true;
@@ -697,7 +739,7 @@ int main()
 
 		processKeyboardInput();
 
-		// input mouse
+		//input mouse
 		double mouseX, mouseY;
 		glfwGetCursorPos(window.getWindow(), &mouseX, &mouseY);
 		float ndcX = (float)(mouseX / window.getWidth() * 2.0f - 1.0f);
@@ -730,120 +772,146 @@ int main()
 			}
 			if (hasHolyWater && isDemonAlive) {
 				float distToDemon = glm::distance(playerPos, demonPos);
-
-				if (distToDemon < 30.0f) {
+				if (distToDemon < 60.0f) {
 					showSplashes = true;
 					splashTimer = splashDuration;
-					splashPos = demonPos + glm::vec3(0, 10.0f, 0);
+					splashPos = demonPos + glm::vec3(0, 15.0f, 0);
 
 					demonHealth -= 34.0f;
-
 					if (demonHealth <= 0) {
+						std::cout << "DEMON KILLED!" << std::endl;
 						isDemonAlive = false;
-					}
-				}
+						startGirlsAnimation = true;
+						girlsExitProgress = 0.0f;
+						currentTask = 7;
 
-			}
-			float previousPlayerY = playerPos.y;
-			bool onPlatform = false;
-			float platformTopY = -1000.0f;
-
-			if (playerVelocityY <= 0.1f) {
-				for (const auto& platPos : platforms) {
-					float halfSize = PLATFORM_SIZE / 2.0f;
-
-					float margin = 4.0f;
-
-					float minX = platPos.x - halfSize - margin;
-					float maxX = platPos.x + halfSize + margin;
-					float minZ = platPos.z - halfSize - margin;
-					float maxZ = platPos.z + halfSize + margin;
-
-					if (playerPos.x >= minX && playerPos.x <= maxX &&
-						playerPos.z >= minZ && playerPos.z <= maxZ) {
-
-						float topOfCube = platPos.y + halfSize;
-
-						if (playerPos.y >= topOfCube - 2.0f && playerPos.y <= topOfCube + 3.0f) {
-							onPlatform = true;
-							platformTopY = topOfCube;
-							break;
-						}
+						PlaySound(TEXT("Resources/Sounds/celebration.wav"), NULL, SND_FILENAME | SND_ASYNC | SND_LOOP);
+						girl1Pos = churchPos + glm::vec3(-4.0f, 0.0f, 5.0f);
+						girl2Pos = churchPos + glm::vec3(4.0f, 0.0f, 5.0f);
 					}
 				}
 			}
+			if (demonHealth <= 0 && isDemonAlive) {
+				isDemonAlive = false;
+				girl1Pos = churchPos + glm::vec3(-4.0f, 0.0f, 2.0f);
+				girl2Pos = churchPos + glm::vec3(4.0f, 0.0f, 2.0f);
+				girlsExitProgress = 0.0f;
+				std::cout << "DEMON KILLED! Girls are coming out!" << std::endl;
+			}
+		}
 
-			if (onPlatform) {
-				playerPos.y = platformTopY;
+		float previousPlayerY = playerPos.y;
+		bool onPlatform = false;
+		float platformTopY = -1000.0f;
+
+		if (playerVelocityY <= 0.1f) {
+			for (const auto& platPos : platforms) {
+				float halfSize = PLATFORM_SIZE / 2.0f;
+
+				float margin = 4.0f;
+
+				float minX = platPos.x - halfSize - margin;
+				float maxX = platPos.x + halfSize + margin;
+				float minZ = platPos.z - halfSize - margin;
+				float maxZ = platPos.z + halfSize + margin;
+
+				if (playerPos.x >= minX && playerPos.x <= maxX &&
+					playerPos.z >= minZ && playerPos.z <= maxZ) {
+
+					float topOfCube = platPos.y + halfSize;
+
+					if (playerPos.y >= topOfCube - 2.0f && playerPos.y <= topOfCube + 3.0f) {
+						onPlatform = true;
+						platformTopY = topOfCube;
+						break;
+					}
+				}
+			}
+		}
+
+		if (onPlatform) {
+			playerPos.y = platformTopY;
+			playerVelocityY = 0.0f;
+			isJumping = false;
+
+			if (isWalkingSoundPlaying && !isMoving) {
+				PlaySound(NULL, 0, 0);
+				isWalkingSoundPlaying = false;
+			}
+		}
+		else {
+			playerVelocityY -= gravity * deltaTime;
+			playerPos.y += playerVelocityY * deltaTime;
+
+			float h = getTerrainHeight(playerPos.x, playerPos.z);
+			float correctY = h + groundOffset;
+
+			if (playerPos.y < correctY) {
+				playerPos.y = correctY;
 				playerVelocityY = 0.0f;
 				isJumping = false;
-
-				if (isWalkingSoundPlaying && !isMoving) {
-					PlaySound(NULL, 0, 0);
-					isWalkingSoundPlaying = false;
-				}
 			}
-			else {
-				playerVelocityY -= gravity * deltaTime;
-				playerPos.y += playerVelocityY * deltaTime;
+		}
+		//gate task
+		if (!isGateClosed && playerPos.z < 50.0f) {
+			isGateClosed = true;
 
-				float h = getTerrainHeight(playerPos.x, playerPos.z);
-				float correctY = h + groundOffset;
-
-				if (playerPos.y < correctY) {
-					playerPos.y = correctY;
-					playerVelocityY = 0.0f;
-					isJumping = false;
-				}
-			}
-			if (!isGateClosed && playerPos.z < 50.0f) {
-				isGateClosed = true;
-
-				if (currentTask == 1) {
-					currentTask = 2;
-					std::cout << "TASK 1 COMPLETE! You entered the graveyard." << std::endl;
-				}
-
-				std::cout << "THE GATES ARE CLOSED! THERE IS NO ESCAPE!" << std::endl;
-				PlaySound(TEXT("Resources/Sounds/gate.wav"), NULL, SND_FILENAME | SND_ASYNC);
+			if (currentTask == 1) {
+				currentTask = 2;
+				std::cout << "TASK 1 COMPLETE! You entered the graveyard." << std::endl;
 			}
 
-			// CAMERA
-			float camX = (float)sin(cameraAngle) * cameraDistance;
-			float camZ = (float)cos(cameraAngle) * cameraDistance;
-			glm::vec3 currentCameraPos = glm::vec3(playerPos.x + camX, playerPos.y + cameraHeight, playerPos.z + camZ);
-			glm::mat4 Proj = glm::perspective(90.0f, window.getWidth() * 1.0f / window.getHeight(), 0.1f, 10000.0f);
-			glm::mat4 View = glm::lookAt(currentCameraPos, playerPos, glm::vec3(0.0f, 1.0f, 0.0f));
+			std::cout << "THE GATES ARE CLOSED! THERE IS NO ESCAPE!" << std::endl;
+			PlaySound(TEXT("Resources/Sounds/gate.wav"), NULL, SND_FILENAME | SND_ASYNC);
+		}
+		//camera setup
+		float camX = (float)sin(cameraAngle) * cameraDistance;
+		float camZ = (float)cos(cameraAngle) * cameraDistance;
+		glm::vec3 currentCameraPos = glm::vec3(playerPos.x + camX, playerPos.y + cameraHeight, playerPos.z + camZ);
+		glm::mat4 Proj = glm::perspective(90.0f, window.getWidth() * 1.0f / window.getHeight(), 0.1f, 10000.0f);
+		glm::mat4 View = glm::lookAt(currentCameraPos, playerPos, glm::vec3(0.0f, 1.0f, 0.0f));
 
-			// DRAW SCENE
-			sunShader.use();
-			glm::mat4 MVP_Moon = Proj * View * glm::translate(glm::mat4(1.0), lightPos);
-			glUniformMatrix4fv(loc_SunMVP, 1, GL_FALSE, &MVP_Moon[0][0]);
-			moonMesh.draw(sunShader);
+		//draw scene
+		sunShader.use();
+		glm::mat4 MVP_Moon = Proj * View * glm::translate(glm::mat4(1.0), lightPos);
+		glUniformMatrix4fv(loc_SunMVP, 1, GL_FALSE, &MVP_Moon[0][0]);
+		moonMesh.draw(sunShader);
 
-			shader.use();
-			glUniformMatrix4fv(loc_View, 1, GL_FALSE, &View[0][0]);
-			glUniformMatrix4fv(loc_Proj, 1, GL_FALSE, &Proj[0][0]);
-			glm::vec3 currentLightColor = lightColor * (0.9f + (float)(rand() % 20) / 100.0f);
-			glUniform3f(loc_LightColor, currentLightColor.x, currentLightColor.y, currentLightColor.z);
-			glUniform3f(loc_LightPos, lightPos.x, lightPos.y, lightPos.z);
-			glUniform3f(loc_ViewPos, currentCameraPos.x, currentCameraPos.y, currentCameraPos.z);
-			glUniform3f(loc_FogColor, skyColor.x, skyColor.y, skyColor.z);
-			glUniform1f(loc_FogDensity, fogDensity);
+		shader.use();
+		glUniformMatrix4fv(loc_View, 1, GL_FALSE, &View[0][0]);
+		glUniformMatrix4fv(loc_Proj, 1, GL_FALSE, &Proj[0][0]);
+		glm::vec3 currentLightColor = lightColor * (0.9f + (float)(rand() % 20) / 100.0f);
+		glUniform3f(loc_LightColor, currentLightColor.x, currentLightColor.y, currentLightColor.z);
+		glUniform3f(loc_LightPos, lightPos.x, lightPos.y, lightPos.z);
+		glUniform3f(loc_ViewPos, currentCameraPos.x, currentCameraPos.y, currentCameraPos.z);
+		glUniform3f(loc_FogColor, skyColor.x, skyColor.y, skyColor.z);
+		glUniform1f(loc_FogDensity, fogDensity);
 
-			// PLAYER
-			glUniform1i(loc_EnableTerrain, 0);
-			float walkOffset = (isMoving && !isJumping) ? (float)sin(glfwGetTime() * 15.0f) * 0.2f : 0.0f;
-			glm::mat4 ModelP = glm::translate(glm::mat4(1.0), glm::vec3(playerPos.x, playerPos.y + walkOffset, playerPos.z));
-			ModelP = glm::rotate(ModelP, glm::radians(playerRotation), glm::vec3(0, 1, 0));
-			glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &ModelP[0][0]);
-			glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * ModelP)[0][0]);
-			playerMesh.draw(shader);
+		glUniform1i(loc_EnableTerrain, 0);
+
+		float playerHop = 0.0f;
+		float walkOffset = 0.0f;
+
+		if (!isDemonAlive && startGirlsAnimation && glm::distance(playerPos, girl1Pos) < 15.0f) {
+			playerHop = abs(sin((float)glfwGetTime() * 10.0f)) * 3.0f;
+		}
+		else if (isMoving && !isJumping) {
+			walkOffset = (float)sin(glfwGetTime() * 15.0f) * 0.2f;
+		}
+		float finalPlayerY = playerPos.y + walkOffset + playerHop;
+
+		glm::mat4 ModelP = glm::translate(glm::mat4(1.0), glm::vec3(playerPos.x, finalPlayerY, playerPos.z));
+		ModelP = glm::rotate(ModelP, glm::radians(playerRotation), glm::vec3(0, 1, 0));
+		ModelP = glm::scale(ModelP, glm::vec3(1.0f));
+
+		glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &ModelP[0][0]);
+		glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * ModelP)[0][0]);
+
+		playerMesh.draw(shader);
+
 			if (hasHolyWater) {
 				glm::mat4 ModelInHand = ModelP;
-
 				ModelInHand = glm::translate(ModelInHand, glm::vec3(1.2f, 4.0f, 1.5f));
-
 				ModelInHand = glm::scale(ModelInHand, glm::vec3(0.5f));
 
 				glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &ModelInHand[0][0]);
@@ -853,7 +921,7 @@ int main()
 			}
 
 			if (!gameOver) {
-				// GHOSTS
+				// ghosts
 				for (auto& g : ghosts) {
 					g.pos.x = g.startX + sin(glfwGetTime() * g.speed) * g.range;
 					float dx = playerPos.x - g.pos.x;
@@ -866,10 +934,11 @@ int main()
 						if (currentTime - lastHitTime > 1.0f) {
 							PlaySound(TEXT("Resources/Sounds/auch.wav"), NULL, SND_FILENAME | SND_ASYNC);
 							lastHitTime = currentTime;
+						}
 						std::cout << "GHOST ATTACK! Health: " << (int)playerHealth << std::endl;
 					}
 				}
-				// FOOD
+				//food
 				for (auto& f : foods) {
 					if (f.active && glm::distance(playerPos, f.pos) < 4.0f) {
 						f.active = false;
@@ -900,11 +969,9 @@ int main()
 					}
 				}
 
-
-				// DRAW CREATURE / CHARACTER
+				// draw creature / character
 				if (isBackGateOpen) {
 					float cY = getTerrainHeight(creaturePos.x, creaturePos.z) + groundOffset;
-
 					if (!ritualCompleted) {
 						glm::mat4 M = glm::translate(glm::mat4(1.0), glm::vec3(creaturePos.x, cY, creaturePos.z));
 						M = glm::rotate(M, glm::radians(0.0f), glm::vec3(0, 1, 0));
@@ -916,9 +983,7 @@ int main()
 					}
 					else {
 						float verticalAdjustment = 7.0f;
-
 						float bobbing = (float)sin(glfwGetTime() * 5.0f) * 0.5f;
-
 						glm::mat4 M = glm::translate(glm::mat4(1.0), glm::vec3(creaturePos.x, cY + verticalAdjustment + bobbing, creaturePos.z));
 
 						M = glm::rotate(M, glm::radians(0.0f), glm::vec3(0, 1, 0));
@@ -928,12 +993,12 @@ int main()
 						glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * M)[0][0]);
 						characterMesh.draw(shader);
 					}
-
 					if (!ritualCompleted) {
 						float distToCreature = glm::distance(playerPos, glm::vec3(creaturePos.x, cY, creaturePos.z));
 
 						if (distToCreature < 25.0f) {
 							isNearCreature = true;
+
 							if (window.isPressed(GLFW_KEY_X) && !spellCast && !isPerformingRitual) {
 								PlaySound(TEXT("Resources/Sounds/instruction1.wav"), NULL, SND_FILENAME | SND_ASYNC);
 
@@ -981,9 +1046,7 @@ int main()
 								currentTask = 5;
 
 								std::cout << "RITUAL FINISHED! MONSTER SAVED!" << std::endl;
-
 								PlaySound(NULL, 0, 0);
-
 								PlaySound(TEXT("Resources/Sounds/thankyou.wav"), NULL, SND_FILENAME | SND_SYNC);
 							}
 						}
@@ -1007,6 +1070,7 @@ int main()
 									isBackGateOpen = true;
 
 									currentTask = 4;
+
 									std::cout << "GATE OPEN! VICTORY!" << std::endl;
 								}
 							}
@@ -1024,7 +1088,6 @@ int main()
 			glUniform1f(loc_TerrFreq, TERRAIN_FREQ);
 			glUniform1f(loc_TerrAmp, TERRAIN_AMP);
 			glUniform1f(loc_TerrOffset, TERRAIN_OFFSET);
-
 			glUniform1i(loc_EnableTerrain, 1);
 			glUniform1f(loc_TerrFreq, TERRAIN_FREQ);
 			glUniform1f(loc_TerrAmp, TERRAIN_AMP);
@@ -1034,7 +1097,6 @@ int main()
 				for (int j = -40; j < 20; j++) {
 					float tileX = i * 10.0f;
 					float tileZ = j * 10.0f;
-
 					if (tileZ <= VOID_START_Z && tileZ >= VOID_END_Z) {
 						continue;
 					}
@@ -1053,7 +1115,6 @@ int main()
 			glBindTexture(GL_TEXTURE_2D, texWater);
 
 			float waterOsc = (float)sin(glfwGetTime() * 1.5f) * 0.15f;
-
 			glm::mat4 M_water = glm::translate(glm::mat4(1.0),
 				glm::vec3(0.0f, 0.2f + waterOsc, (VOID_START_Z + VOID_END_Z) / 2.0f));
 
@@ -1079,6 +1140,7 @@ int main()
 
 			if (currentTask == 5) {
 				if (playerPos.z < -310.0f) {
+
 					currentTask = 6;
 
 					std::cout << "TASK 5 COMPLETE! YOU CROSSED THE VOID!" << std::endl;
@@ -1108,7 +1170,7 @@ int main()
 				float dY = getTerrainHeight(demonPos.x, demonPos.z) + groundOffset;
 				glm::mat4 ModelDemon = glm::translate(glm::mat4(1.0), glm::vec3(demonPos.x, dY, demonPos.z));
 				ModelDemon = glm::rotate(ModelDemon, glm::radians(180.0f), glm::vec3(0, 1, 0));
-				ModelDemon = glm::scale(ModelDemon, glm::vec3(12.0f));
+				ModelDemon = glm::scale(ModelDemon, glm::vec3(22.0f));
 
 				glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &ModelDemon[0][0]);
 				glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * ModelDemon)[0][0]);
@@ -1124,23 +1186,40 @@ int main()
 				glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 				glUniform1i(loc_EnableTerrain, 0);
 
-				glm::mat4 ModelSplash = glm::translate(glm::mat4(1.0f), splashPos);
+				float timePassed = splashDuration - splashTimer;
+				for (int i = 0; i < 25; i++) {
+					float angle = i * (360.0f / 25.0f);
+					float variation = sin(i * 91.34f) * 0.5f;
 
-				float s = 2.0f + (splashDuration - splashTimer) * 20.0f;
-				ModelSplash = glm::scale(ModelSplash, glm::vec3(s));
+					float dirX = sin(glm::radians(angle)) + variation;
+					float dirZ = cos(glm::radians(angle)) + variation;
 
-				glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &ModelSplash[0][0]);
-				glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * ModelSplash)[0][0]);
+					float upwardForce = 12.0f * timePassed;
+					float gravity = -18.0f * timePassed * timePassed;
 
-				glActiveTexture(GL_TEXTURE0);
-				glBindTexture(GL_TEXTURE_2D, texWater);
+					glm::vec3 offset = glm::vec3(dirX * 6.0f, upwardForce + gravity, dirZ * 6.0f);
+					glm::mat4 ModelSplash = glm::translate(glm::mat4(1.0f), splashPos + offset);
 
-				cubeMesh.draw(shader);
+					float s = 0.6f * (splashTimer / splashDuration);
+					ModelSplash = glm::scale(ModelSplash, glm::vec3(s * 0.08f, s * 3.0f, s * 0.08f));
+
+					ModelSplash = glm::rotate(ModelSplash, glm::radians(angle), glm::vec3(0, 1, 0));
+
+					glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &ModelSplash[0][0]);
+					glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * ModelSplash)[0][0]);
+
+					glUniform3f(loc_LightColor, 0.5f, 0.8f, 1.0f);
+
+					glActiveTexture(GL_TEXTURE0);
+					glBindTexture(GL_TEXTURE_2D, texWater);
+					cubeMesh.draw(shader);
+				}
+
+				glUniform3f(loc_LightColor, lightColor.x, lightColor.y, lightColor.z);
 				glDisable(GL_BLEND);
 			}
-
+			// church after void
 			glUniform1i(loc_EnableTerrain, 0);
-
 			glm::mat4 ModelChurch = glm::translate(glm::mat4(1.0), churchPos);
 
 			ModelChurch = glm::scale(ModelChurch, glm::vec3(20.0f));
@@ -1150,7 +1229,45 @@ int main()
 			glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * ModelChurch)[0][0]);
 
 			curchMesh.draw(shader);
+			if (startGirlsAnimation) {
+				float distToPlayer = glm::distance(playerPos, girl1Pos);
+				bool isNearPlayer = distToPlayer < 15.0f;
 
+				if (girlsExitProgress < 40.0f && !isNearPlayer) {
+					float speed = 8.0f * deltaTime;
+					girl1Pos.z += speed;
+					girl2Pos.z += speed;
+					girlsExitProgress += speed;
+				}
+
+				glUniform1i(loc_EnableTerrain, 0);
+				float sizeFixa = 1.0f;
+
+				float hop = 0.0f;
+				if (isNearPlayer) {
+					hop = abs(sin((float)glfwGetTime() * 10.0f)) * 3.0f;
+				}
+
+				// girl1
+				float y1 = getTerrainHeight(girl1Pos.x, girl1Pos.z) + groundOffset + hop;
+				glm::mat4 M1 = glm::translate(glm::mat4(1.0), glm::vec3(girl1Pos.x, y1, girl1Pos.z));
+				M1 = glm::rotate(M1, glm::radians(180.0f), glm::vec3(0, 1, 0));
+				M1 = glm::scale(M1, glm::vec3(sizeFixa));
+
+				glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &M1[0][0]);
+				glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * M1)[0][0]);
+				girl1Mesh.draw(shader);
+
+				// girl2
+				float y2 = getTerrainHeight(girl2Pos.x, girl2Pos.z) + groundOffset + hop;
+				glm::mat4 M2 = glm::translate(glm::mat4(1.0), glm::vec3(girl2Pos.x, y2, girl2Pos.z));
+				M2 = glm::rotate(M2, glm::radians(180.0f), glm::vec3(0, 1, 0));
+				M2 = glm::scale(M2, glm::vec3(sizeFixa));
+
+				glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &M2[0][0]);
+				glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * M2)[0][0]);
+				girl2Mesh.draw(shader);
+			}
 
 			glUniform1i(loc_EnableTerrain, 0);
 			for (auto& tree : trees) {
@@ -1177,7 +1294,6 @@ int main()
 				}
 				else fenceMesh.draw(shader);
 
-				//girl
 				z = COURTYARD_SIZE * FENCE_POS_STEP;
 				y = getTerrainHeight(x, z) + fenceYOffset;
 				if (i == 0 && !isGateClosed) continue;
@@ -1282,6 +1398,26 @@ int main()
 			if (window.isPressed(GLFW_KEY_P)) {
 				std::cout << "TASTA P DETECTATA! Status respawn: " << isWaitingForRespawn << std::endl;
 			}
+			if (isWaitingForRespawn) {
+				glDisable(GL_DEPTH_TEST);
+				glUseProgram(0);
+
+				glColor4f(0.0f, 0.0f, 0.0f, 0.7f);
+				glBegin(GL_QUADS);
+				glVertex2f(-1.0f, 1.0f);
+				glVertex2f(1.0f, 1.0f);
+				glVertex2f(1.0f, -1.0f);
+				glVertex2f(-1.0f, -1.0f);
+				glEnd();
+
+				glColor3f(1.0f, 0.0f, 0.0f);
+				drawLineText("YOU ARE LOST IN THE VOID", -0.7f, 0.1f, 0.06f);
+
+				glColor3f(1.0f, 1.0f, 1.0f);
+				drawLineText("PRESS P TO RESPAWN", -0.45f, -0.1f, 0.05f);
+
+				glEnable(GL_DEPTH_TEST);
+			}
 			window.update();
 		}
 	}
@@ -1290,7 +1426,6 @@ int main()
 		if (z < VOID_START_Z && z > VOID_END_Z) {
 			return VOID_DEPTH;
 		}
-
 		if (abs(x) < 5.0f && abs(z) < 5.0f) {
 			return TERRAIN_OFFSET;
 		}
@@ -1324,6 +1459,7 @@ void processKeyboardInput() {
 		}
 	}
 
+	// camera
 	if (window.isPressed(GLFW_KEY_R)) { cameraAngle -= rs; }
 	if (window.isPressed(GLFW_KEY_F)) { cameraAngle += rs; }
 
@@ -1367,6 +1503,7 @@ void processKeyboardInput() {
 			}
 		}
 	}
+
 	bool isInsideGap = abs(playerPos.x) < 5.0f;
 	if (isGateClosed) {
 		if (playerPos.z > limitZ_Front) playerPos.z = limitZ_Front;
