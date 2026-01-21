@@ -49,6 +49,18 @@ float fenceStretch = 7.5f;
 float fenceYOffset = 12.0f;
 float groundOffset = 12.0f;
 
+<<<<<<< HEAD
+=======
+//the void
+const float VOID_START_Z = -200.0f;
+const float VOID_END_Z = -300.0f; 
+const float VOID_DEPTH = -60.0f;
+const float PLATFORM_SIZE = 1.25f; 
+const float WATER_LEVEL = 0.0f;
+std::vector<glm::vec3> platforms;
+
+//atmosphere
+>>>>>>> f04003d9331060797aa7975b03479ee8f2a54bea
 glm::vec3 skyColor = glm::vec3(0.15f, 0.15f, 0.25f);
 glm::vec3 lightColor = glm::vec3(0.7f, 0.7f, 0.9f);
 glm::vec3 lightPos = glm::vec3(50.0f, 100.0f, -100.0f);
@@ -671,6 +683,19 @@ int main()
     }
     platforms.push_back(glm::vec3(0.0f, groundOffset - 5.0f, VOID_END_Z + 5.0f));
 
+    //void
+	float currentPlatZ = VOID_START_Z - 10.0f;
+	float currentPlatX = 0.0f;
+	bool toggleSide = true; 
+
+	while (currentPlatZ > VOID_END_Z + 10.0f) {
+		platforms.push_back(glm::vec3(currentPlatX, groundOffset - 5.0f, currentPlatZ));
+		currentPlatZ -= 15.0f; 
+		currentPlatX = toggleSide ? 12.0f : -12.0f;
+		toggleSide = !toggleSide;
+	}
+	platforms.push_back(glm::vec3(0.0f, groundOffset - 5.0f, VOID_END_Z + 5.0f));
+
     while (!window.isPressed(GLFW_KEY_ESCAPE) && glfwWindowShouldClose(window.getWindow()) == 0)
     {
         window.clear();
@@ -714,9 +739,65 @@ int main()
                 }
         }
 
+<<<<<<< HEAD
         float previousPlayerY = playerPos.y;
         bool onPlatform = false;
         float platformTopY = -1000.0f;
+=======
+        //physics
+        float previousPlayerY = playerPos.y;
+		bool onPlatform = false;
+		float platformTopY = -1000.0f;
+
+		if (playerVelocityY <= 0.1f) {
+			for (const auto& platPos : platforms) {
+				float halfSize = PLATFORM_SIZE / 2.0f;
+				float margin = 3.5f;
+				float minX = platPos.x - halfSize - margin;
+				float maxX = platPos.x + halfSize + margin;
+				float minZ = platPos.z - halfSize - margin;
+				float maxZ = platPos.z + halfSize + margin;
+
+				if (playerPos.x >= minX && playerPos.x <= maxX &&
+					playerPos.z >= minZ && playerPos.z <= maxZ) {
+
+					float topOfCube = platPos.y + halfSize;
+					if (playerPos.y >= topOfCube - 2.0f && playerPos.y <= topOfCube + 3.0f) {
+						onPlatform = true;
+						platformTopY = topOfCube;
+						break;
+					}
+				}
+			}
+		}
+		if (onPlatform) {
+			playerPos.y = platformTopY; 
+			playerVelocityY = 0.0f;
+			isJumping = false;
+
+			if (isWalkingSoundPlaying && !isMoving) {
+				PlaySound(NULL, 0, 0);
+				isWalkingSoundPlaying = false;
+			}
+		}
+		else {
+			playerVelocityY -= gravity * deltaTime;
+			playerPos.y += playerVelocityY * deltaTime;
+			float h = getTerrainHeight(playerPos.x, playerPos.z);
+			float correctY = h + groundOffset;
+
+			if (playerPos.y < correctY) {
+				playerPos.y = correctY;
+				playerVelocityY = 0.0f;
+				isJumping = false;
+			}
+		}
+		if (playerPos.y < VOID_DEPTH + 10.0f && !gameOver) {
+			playerHealth = 0; // Moare instant
+			PlaySound(TEXT("Resources/Sounds/auch.wav"), NULL, SND_FILENAME | SND_ASYNC);
+			std::cout << "YOU FELL IN THE VOID!" << std::endl;
+		}
+>>>>>>> f04003d9331060797aa7975b03479ee8f2a54bea
 
         if (playerVelocityY <= 0.1f) {
             for (const auto& platPos : platforms) {
@@ -924,10 +1005,17 @@ int main()
                 }
             }
             if (ritualCompleted) {
+<<<<<<< HEAD
                 if (creaturePos.z < 150.0f) {
                     creaturePos.z += 2.0f * deltaTime;
                 }
             }
+=======
+				if (creaturePos.z < 150.0f) {
+					creaturePos.z += 2.0f * deltaTime;
+				}
+			}
+>>>>>>> f04003d9331060797aa7975b03479ee8f2a54bea
             
             if (isPerformingRitual && !ritualCompleted) {
                 if (stepCooldown > 0.0f) {
@@ -949,6 +1037,7 @@ int main()
                             ritualCompleted = true;
                             isPerformingRitual = false;
                             isSpellAudioActive = false;
+                            currentTask = 5;
 
                             currentTask = 5;
 
@@ -995,6 +1084,7 @@ int main()
         }
 
         glUniform1i(loc_EnableTerrain, 1);
+<<<<<<< HEAD
         glUniform1f(loc_TerrFreq, TERRAIN_FREQ);
         glUniform1f(loc_TerrAmp, TERRAIN_AMP);
         glUniform1f(loc_TerrOffset, TERRAIN_OFFSET);
@@ -1100,6 +1190,78 @@ int main()
             glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * M)[0][0]);
             treeMesh.draw(shader);
         }
+=======
+		glUniform1f(loc_TerrFreq, TERRAIN_FREQ);
+		glUniform1f(loc_TerrAmp, TERRAIN_AMP);
+		glUniform1f(loc_TerrOffset, TERRAIN_OFFSET);
+		for (int i = -15; i < 15; i++) {
+			for (int j = -40; j < 20; j++) {
+				float tileX = i * 10.0f;
+				float tileZ = j * 10.0f;
+
+				if (tileZ <= VOID_START_Z && tileZ >= VOID_END_Z) {
+					continue;
+				}
+
+				glm::mat4 M = glm::translate(glm::mat4(1.0), glm::vec3(tileX, 0.0f, tileZ));
+				glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &M[0][0]);
+				glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * M)[0][0]);
+				grassTile.draw(shader);
+			}
+		}
+
+		glUniform1i(loc_EnableTerrain, 0);
+		glUniform3f(loc_LightColor, 0.0f, 0.4f, 0.8f);
+
+		glActiveTexture(GL_TEXTURE0);
+		glBindTexture(GL_TEXTURE_2D, texWater);
+
+		float waterOsc = (float)sin(glfwGetTime() * 1.5f) * 0.15f;
+		glm::mat4 M_water = glm::translate(glm::mat4(1.0),
+			glm::vec3(0.0f, 0.2f + waterOsc, (VOID_START_Z + VOID_END_Z) / 2.0f));
+
+		float waterLength = abs(VOID_START_Z - VOID_END_Z);
+		M_water = glm::scale(M_water, glm::vec3(400.0f, 0.1f, waterLength));
+
+		glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &M_water[0][0]);
+		glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj* View* M_water)[0][0]);
+
+		cubeMesh.draw(shader);
+
+		glUniform3f(loc_LightColor, lightColor.x, lightColor.y, lightColor.z);
+
+		glUniform3f(loc_LightColor, lightColor.x, lightColor.y, lightColor.z);
+
+		// platforms
+		for (const auto& pPos : platforms) {
+			glm::mat4 M_plat = glm::translate(glm::mat4(1.0), pPos);
+			M_plat = glm::scale(M_plat, glm::vec3(PLATFORM_SIZE));
+			glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &M_plat[0][0]);
+			glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * M_plat)[0][0]);
+			cubeMesh.draw(shader);
+		}
+
+		// task void
+		if (currentTask == 5) {
+			if (playerPos.z < -310.0f) {
+				currentTask = 6;
+
+				std::cout << "TASK 5 COMPLETE! YOU CROSSED THE VOID!" << std::endl;
+
+			}
+		}
+		
+
+		glUniform1i(loc_EnableTerrain, 0);
+		for (auto& tree : trees) {
+			glm::mat4 M = glm::translate(glm::mat4(1.0), glm::vec3(tree.pos.x, tree.pos.y + 11.0f, tree.pos.z));
+			M = glm::rotate(M, glm::radians(tree.rotation), glm::vec3(0, 1, 0));
+			M = glm::scale(M, glm::vec3(tree.scale));
+			glUniformMatrix4fv(loc_Model, 1, GL_FALSE, &M[0][0]);
+			glUniformMatrix4fv(loc_MVP, 1, GL_FALSE, &glm::mat4(Proj * View * M)[0][0]);
+			treeMesh.draw(shader);
+		}
+>>>>>>> f04003d9331060797aa7975b03479ee8f2a54bea
 
         // fences
         for (int i = -COURTYARD_SIZE; i <= COURTYARD_SIZE; i++) {
@@ -1223,6 +1385,7 @@ int main()
         window.update();
     }
 }
+<<<<<<< HEAD
 // void
 float getTerrainHeight(float x, float z) {
     if (z < VOID_START_Z && z > VOID_END_Z) {
@@ -1231,6 +1394,17 @@ float getTerrainHeight(float x, float z) {
 
     if (abs(x) < 5.0f && abs(z) < 5.0f) return TERRAIN_OFFSET;
     return (float)(sin(x * TERRAIN_FREQ) * cos(z * TERRAIN_FREQ) * TERRAIN_AMP + TERRAIN_OFFSET);
+=======
+//void terrain
+float getTerrainHeight(float x, float z) {
+	if (z < VOID_START_Z && z > VOID_END_Z) {
+		return VOID_DEPTH;
+	}
+
+	// normal terrain
+	if (abs(x) < 5.0f && abs(z) < 5.0f) return TERRAIN_OFFSET;
+	return (float)(sin(x * TERRAIN_FREQ) * cos(z * TERRAIN_FREQ) * TERRAIN_AMP + TERRAIN_OFFSET);
+>>>>>>> f04003d9331060797aa7975b03479ee8f2a54bea
 }
 void processKeyboardInput() {
     if (isWaitingForRespawn) {
