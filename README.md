@@ -1,10 +1,21 @@
-# Ghost me maybe
+# Ghost Me Maybe
+
+![Ghost Me Maybe](docs/cover.jpg)
 
 A 3D horror-adventure game written in **C++ and OpenGL**. You walk through a haunted graveyard at night, avoid ghosts, collect a key to open the gate, find the holy water in the church and defeat the demon.
 
-<!-- Add 2–3 screenshots or a short GIF here, e.g.:
+## The story
+
+It all started as a stupid idea on a Friday night. Three friends, **Lena**, **Rebekah** and **Sophie**, wanted to find out what had happened to **Ethan**, the guy Lena couldn't stop talking about. He had simply disappeared: no texts, no calls, nothing. Lena found a *location spell* online.
+
+They lit candles, drew the strange symbol and read the words out loud. The lights flickered, the candles went out all at once, a cold wind rushed through the room and the floor vanished beneath their feet.
+
+Lena wakes up alone outside an old cemetery gate, surrounded by thick fog. Her phone is dead, and from deep inside the cemetery she hears Rebekah and Sophie screaming for help. A ghostly woman with faint blue eyes appears between the tombstones: *"They shouldn't have called me. Now they belong here."*
+
+Now Lena has to get inside, uncover what went wrong with the spell and save her friends before the ghost keeps them forever.
+
+<!-- Add 2–3 in-game screenshots or a short GIF here, e.g.:
 ![Graveyard](docs/screenshot1.png)
-![Demon fight](docs/screenshot2.png)
 -->
 
 ## Gameplay
@@ -37,6 +48,10 @@ A 3D horror-adventure game written in **C++ and OpenGL**. You walk through a hau
 - **Game logic in C++:** player physics and collisions, ghost movement, the quest state machine, distance-based interactions, the boss health system, a 3D health bar and an in-game text UI drawn with OpenGL.
 - **Audio:** WAV sound effects and music through the Windows multimedia API.
 
+## From 2D prototype to 3D game
+
+The game started as a **2D prototype** in OpenGL with freeglut. In it, Lena fires projectiles at a translucent ghost to free Sophie and Rebekah from a cage, with collision detection, transparency and a lifting wall. The team then rebuilt it as a full **3D game**, with models, textures, a third-person camera, physics, quests, sound and a boss fight.
+
 ## Project structure
 
 ```
@@ -60,4 +75,4 @@ GhostMeMaybe/
 
 ## Team
 
-Made by a team of 4.
+Măceșanu Miruna-Andreea · Oscar Sansaloni Fenollar · Sanda Daria-Florentina · Spiridon Georgiana-Alina
