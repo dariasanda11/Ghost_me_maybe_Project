@@ -14,9 +14,20 @@ Lena wakes up alone outside an old cemetery gate, surrounded by thick fog. Her p
 
 Now Lena has to get inside, uncover what went wrong with the spell and save her friends before the ghost keeps them forever.
 
-<!-- Add 2–3 in-game screenshots or a short GIF here, e.g.:
-![Graveyard](docs/screenshot1.png)
--->
+## In-game
+
+<table>
+<tr>
+<td align="center" valign="top"><img src="docs/graveyard.gif" alt="Lena in the haunted graveyard among tombstones and ghosts" width="420"><br><em>The haunted graveyard: tombstones, ghosts, the health bar and the task panel.</em><br><a href="docs/graveyard.mp4">▶ video with sound</a></td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td align="center" valign="top"><img src="docs/demon-fight.gif" alt="Fighting the demon with holy water" width="230"><br><em>Boss fight: defeating the demon with holy water.</em><br><a href="docs/demon-fight.mp4">▶ video with sound</a></td>
+<td align="center" valign="top"><img src="docs/ending.gif" alt="Lena reunited with her friends after the demon is killed" width="230"><br><em>The ending: the demon is killed and the friends are saved.</em><br><a href="docs/ending.mp4">▶ video with sound</a></td>
+</tr>
+</table>
 
 ## Gameplay
 
